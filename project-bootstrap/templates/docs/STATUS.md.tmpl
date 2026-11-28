@@ -1,0 +1,42 @@
+<!-- Placeholders used: {{PROJECT_NAME}}, {{DATE}}, {{PKG_MANAGER}}, {{CMD_DEV}}, {{CMD_LINT}}, {{CMD_TEST}}, {{CMD_BUILD}}; optional block: deploy. Delete when rendered. -->
+
+# {{PROJECT_NAME}} - Status
+
+**This is the live source of truth for what is done, in progress, and next.** Read it at the start of every session (human or agent) and update it in the same PR as the work it describes. Full history is in [`CHANGELOG.md`](./CHANGELOG.md), lessons in [`LESSONS.md`](./LESSONS.md), decisions in [`decisions/`](./decisions/), detailed plans in `conductor/tracks/`.
+
+Last updated: {{DATE}}
+
+## How to keep this file useful
+
+- **Starting work:** move the item from _Next_ to _In progress_, add the branch name and one line on scope, and link its track in `conductor/tracks/` if it has one.
+- **Finishing work:** move it to _Done_ with the date and PR number. Keep only the last ~10 items here; older ones live in `CHANGELOG.md`.
+- **Non-obvious lesson or real choice:** add a line to `LESSONS.md` or an ADR to `decisions/` instead of writing it here.
+- **Unanswered product questions** go under _Open questions_, tagged with which item they block. Do not guess silently.
+- One line per item; link to a track, issue or PR instead of copying detail.
+
+## In progress
+
+- Nothing yet. <!-- TODO: list open PRs/branches with one line of scope each -->
+
+## Next (prioritised)
+
+1. <!-- TODO: highest-priority next item; link issue/track -->
+
+## Done (last 10)
+
+- {{DATE}}: Project docs and agent context bootstrapped.
+- Older items: see [`CHANGELOG.md`](./CHANGELOG.md).
+
+## Operations
+
+Package manager is {{PKG_MANAGER}}. Run before opening a PR: `{{CMD_LINT}}`, `{{CMD_TEST}}`, `{{CMD_BUILD}}`. Full command list: `AGENTS.md` (Quick reference).
+
+- Dev server: `{{CMD_DEV}}`
+<!-- IF:deploy -->
+- Deploy: <!-- TODO: platform and exact deploy/build command -->
+<!-- ENDIF:deploy -->
+<!-- TODO: add other one-line operational facts (seed data, migrations, required env setup) -->
+
+## Open questions
+
+- None yet. <!-- Format: "Question? Blocks _Next_ N (issue #x)." -->

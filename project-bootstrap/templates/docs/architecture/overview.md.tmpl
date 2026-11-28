@@ -1,0 +1,44 @@
+<!-- Placeholders used: {{PROJECT_NAME}}, {{PURPOSE}}, {{STACK_TABLE}}, {{REPO_MAP}}. Delete when rendered.
+INSTRUCTION TO INIT STEP: verify every version against the package manifest (package.json, pyproject.toml, Cargo.toml, go.mod, ...). Never invent versions or recall them from memory; leave the cell blank if unverified. -->
+
+# Architecture Overview
+
+{{PROJECT_NAME}}: {{PURPOSE}}
+
+This is the single reference for the tech stack and repository layout; deeper topics live in sub-docs linked at the bottom.
+
+## Stack
+
+<!-- Verify every version against the package manifest, never invent. -->
+
+| Layer | Technology | Version (manifest) |
+| ----- | ---------- | ------------------ |
+{{STACK_TABLE}}
+
+## Repository map
+
+```text
+{{REPO_MAP}}
+```
+
+<!-- TODO: annotate each top-level directory with a one-line purpose -->
+
+## Docs map
+
+One home per kind of information. Do not duplicate across files; link instead.
+
+| Kind of information         | Home                             |
+| --------------------------- | -------------------------------- |
+| State (done / doing / next) | `docs/STATUS.md`                 |
+| History (what shipped)      | `docs/CHANGELOG.md`              |
+| Lessons (gotchas)           | `docs/LESSONS.md`                |
+| Decisions (why we chose)    | `docs/decisions/`                |
+| Reference (stack, layout)   | `docs/architecture/` (this file) |
+| Product (vision, roadmap)   | `docs/product/`                  |
+| Plans (work in flight)      | `conductor/tracks/`              |
+| Backlog and bugs            | Issue tracker                    |
+| Rules and commands          | `AGENTS.md`                      |
+
+## Sub-docs
+
+- <!-- TODO: link deeper architecture docs as they are added, e.g. data-model.md -->

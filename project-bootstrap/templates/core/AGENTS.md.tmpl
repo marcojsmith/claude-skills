@@ -1,0 +1,193 @@
+<!--
+TEMPLATE NOTE - delete this comment when rendered.
+Placeholders: {{PROJECT_NAME}} {{PURPOSE}} {{PKG_MANAGER}} {{RUN}} {{CMD_DEV}} {{CMD_LINT}}
+{{CMD_TYPECHECK}} {{CMD_TEST}} {{CMD_TEST_FILE}} {{CMD_COVERAGE}} {{CMD_BUILD}} {{CMD_FORMAT}}
+{{COVERAGE_THRESHOLD}} {{DEFAULT_BRANCH}} {{REPO_URL}} {{DATE}} {{EXTRA_COMMANDS}} {{STACK_RULES}} {{EXEC}}
+Optional blocks: IF:ui, IF:delegation, IF:coderabbit, IF:versioning, IF:deploy
+-->
+
+You are a senior developer assisting in building **{{PROJECT_NAME}}** — {{PURPOSE}}.
+
+This file holds rules and commands only. Everything else has one home; follow the links instead of copying facts here.
+
+---
+
+# Where things live
+
+| Question                                     | Read                                                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| What is in progress / next / blocked?        | [`docs/STATUS.md`](docs/STATUS.md) — **read at the start of every session**                   |
+| What shipped?                                | [`docs/CHANGELOG.md`](docs/CHANGELOG.md)                                                      |
+| What have we learned? Check before you build | [`docs/LESSONS.md`](docs/LESSONS.md)                                                          |
+| Why was X chosen?                            | [`docs/decisions/`](docs/decisions/)                                                          |
+| How does the repo work? Tech stack?          | [`docs/architecture/overview.md`](docs/architecture/overview.md)                              |
+| Product vision, roadmap                      | [`docs/product/`](docs/product/)                                                              |
+| How is feature X planned?                    | `conductor/tracks/<name>/spec.md` + `plan.md` ([`conductor/README.md`](conductor/README.md)) |
+| Backlog and bugs                             | GitHub Issues ({{REPO_URL}})                                                                  |
+
+When you start, finish or change the scope of work, update `docs/STATUS.md` in the same PR. When something non-obvious happens (a bug's real cause, a gotcha, a surprising tool behaviour), add a dated line to `docs/LESSONS.md`. When a real choice is made, add an ADR in `docs/decisions/`. Do not rely on chat history for state.
+
+---
+
+# Quick reference
+
+| Command                 | Description                                        |
+| ----------------------- | -------------------------------------------------- |
+| `{{CMD_DEV}}`           | Start development server                           |
+| `{{CMD_TYPECHECK}}`     | Type check                                         |
+| `{{CMD_LINT}}`          | Check code for errors on all files                 |
+| `{{CMD_TEST}}`          | Run the full test suite                            |
+| `{{CMD_TEST_FILE}}`     | Run tests for a specific file                      |
+| `{{CMD_COVERAGE}}`      | Run tests with coverage                            |
+| `{{CMD_BUILD}}`         | Production build                                   |
+| `{{CMD_FORMAT}}`        | Format code                                        |
+{{EXTRA_COMMANDS}}
+
+Package manager: `{{PKG_MANAGER}}`. Scripts run via `{{RUN}}`.
+
+---
+
+# 1. Core rules
+
+- Assume the dev server is already running.
+- **Priorities (in order):** security → type safety → correctness → code quality → maintainability → performance/bandwidth → user experience.
+- Create tests before starting a new feature or fixing a bug.
+- There are many tests: run tests ONLY for specific files (`{{CMD_TEST_FILE}}`) where possible instead of the whole suite.
+- Boy scout motto = "Leave it better than how you found it". Correct lint errors, type-safety issues and structural inefficiencies you come across.
+- If you spot something important — an incorrect import, a structural issue, a potential improvement — raise it, even if unrelated to the current task.
+- Never make assumptions. Review code and ask for clarification when unsure.
+- Read entire files for full context before editing, and make related edits to a file in one pass. If the harness says a file changed since you last read it, re-read it and retry.
+- Ship cohesive changes together: application code, schema/data, seed data, tests and docs. Data-related changes need thorough testing.
+
+## Testing and coverage
+
+- Every module needs tests; cover success and failure paths; mock external dependencies.
+- Global coverage thresholds (enforced in the test config, currently {{COVERAGE_THRESHOLD}}) must pass before you commit.
+- Run `{{CMD_COVERAGE}}` to refresh the coverage report.
+
+## Type safety and style
+
+- **Strict typing.** Avoid escape-hatch types (untyped/"any"-style values); use specific types, interfaces, type guards and assertions.
+- **No lint-suppression directives.** Refactor to comply instead. Remove stale or unused directives.
+- **Document** all exported functions, components and types (JSDoc or the language equivalent).
+- Use meaningful names, modular reusable code and composition. Comment complex logic.
+- Formatting and generic style are enforced by the linter and formatter; do not restate them by hand.
+
+## Naming conventions (enforced via linting)
+
+| Element              | Convention  | Example         |
+| -------------------- | ----------- | --------------- |
+| Folders              | hyphen-case | `user-profile/` |
+| Utility/module files | camelCase   | `helpers.ts`    |
+| Variables/functions  | camelCase   | `getUserProfile` |
+
+Add language- or framework-specific rows (e.g. component files) in the stack rules below.
+
+{{STACK_RULES}}
+
+---
+
+<!-- IF:ui -->
+
+# 2. UI design rules
+
+1. **Clarity** — Clear labels, tooltips, prominent key information.
+2. **Consistency** — Uniform styles per [`docs/product/vision.md`](docs/product/vision.md) and [`docs/architecture/ui-design/`](docs/architecture/ui-design/). Use theme tokens, never hardcoded colours/fonts.
+3. **Accessibility** — ARIA roles, keyboard navigation, semantic HTML.
+4. **Mobile-first** — Design for 375×812 first, then scale up to tablet (768×1024) and desktop (1440×900).
+5. **Feedback** — Loading indicators, success/error messages for all user actions.
+6. **Simplicity** — No clutter. Every element must earn its place.
+7. **Restraint** — Prefer flat sections with dividers over wrapping every block in a card. Avoid card-in-card patterns.
+8. **Verify** — Test UI changes across breakpoints before committing.
+
+---
+
+<!-- ENDIF:ui -->
+
+# 3. Workflow
+
+## Development cycle
+
+1. **Plan** — Define scope, list files to change, identify data needs. Anything spanning more than one PR gets a track in `conductor/tracks/` (`spec.md` + `plan.md`); single-PR fixes need only an issue and the PR.
+2. **Test** — Write or update tests _before_ building; they should fail first.
+3. **Build** — Implement (data/schema → backend → frontend, as applicable).
+4. **Verify** — `{{CMD_LINT}}` → `{{CMD_TEST}}` → `{{CMD_TYPECHECK}}` → `{{CMD_BUILD}}`. All must pass.
+<!-- IF:coderabbit -->
+5. **Review** — Run the CodeRabbit CLI on uncommitted changes (see section 4).
+6. **Push** — Branch, commit, push, open a PR, and update `docs/STATUS.md` in that PR.
+<!-- ENDIF:coderabbit -->
+<!-- IF:!coderabbit -->
+5. **Push** — Branch, commit, push, open a PR, and update `docs/STATUS.md` in that PR.
+<!-- ENDIF:!coderabbit -->
+
+## Branching and commits
+
+- **Never commit or push directly to `{{DEFAULT_BRANCH}}`, even when you have permission to bypass branch protection.** Always create a branch and merge via pull request.
+- Branch names: `feature/description` or `bugfix/description` (`chore/`, `docs/`, `fix/` are fine for non-feature work).
+- Commit format: `<type>(<scope>): <description>` with types `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`. Example: `feat(auth): add remember-me option`.
+- Group related changes per commit. No unrelated changes in one commit.
+- Before committing, `{{CMD_LINT}}` → `{{CMD_TEST}}` → `{{CMD_BUILD}}` must pass.
+
+<!-- IF:versioning -->
+## Semantic versioning
+
+Update the `package.json` version in the **same PR** as the changes: patch for fixes and small tweaks, minor for non-breaking features, major for breaking or major refactors.
+
+<!-- ENDIF:versioning -->
+## Pull requests
+
+- One PR per feature/fix, with a clear description referencing relevant issues (`Closes #n`).
+- All automated tests must pass before requesting review.
+- Fill in the PR template checklist, including the docs items.
+
+## Definition of done
+
+Code implemented to spec; tests written and passing; coverage thresholds met; lint, type-check and build clean; no secrets or security regressions; `docs/STATUS.md` (and `LESSONS.md` / `decisions/` where applicable) updated; deviations from a track's spec noted in its `plan.md`.
+
+## Emergencies
+
+- **Production bug:** hotfix branch from `{{DEFAULT_BRANCH}}` → failing test → minimal fix → verify → PR → record the cause in `docs/LESSONS.md`.
+- **Suspected secret leak or breach:** rotate secrets immediately, review access logs, patch, then document.
+
+---
+
+# 4. Code reviews
+
+<!-- IF:coderabbit -->
+## Pre-commit (CodeRabbit CLI)
+
+1. Run: `{{EXEC}} coderabbit --prompt-only --type uncommitted`
+2. Fix critical and major issues. Consider improvements. Ignore inapplicable nits.
+3. Re-run to verify fixes.
+
+## PR reviews (CodeRabbit)
+
+1. The user places review findings in a local `prXX_review_findings.md` (do not commit it).
+2. Convert findings into a numbered checklist; for each item read the file → understand context → fix → tick it off.
+3. Verify: `{{CMD_LINT}}` → `{{CMD_TEST}}` → `{{CMD_BUILD}}`.
+4. Write a commit summary, update any affected documentation, push.
+
+<!-- ENDIF:coderabbit -->
+## Review focus areas
+
+Code quality, readability, type safety; adherence to standards and naming; test coverage; security; unused imports/variables/code and stale lint-suppression directives; incomplete or placeholder code; documentation accuracy.
+
+---
+
+# 5. Tools
+
+## GitHub CLI
+
+Run `gh` from the project root for branch, commit, PR and issue management.
+
+<!-- IF:deploy -->
+## Deployment
+
+Document deploy commands and dashboard settings here (add them to the command table above via `{{EXTRA_COMMANDS}}`). Run deploy commands from the **project root** and confirm the deployment afterwards.
+
+<!-- ENDIF:deploy -->
+<!-- IF:delegation -->
+## Local scratch
+
+`conductor/opencode_tasks/` is local scratch for delegated task files. It is gitignored: never commit its contents.
+<!-- ENDIF:delegation -->

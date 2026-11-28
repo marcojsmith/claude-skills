@@ -1,0 +1,123 @@
+> **Not yet validated against a real project; verify against the repo's Next version (App vs Pages router) at init.**
+
+## Version differences
+
+Before asserting any rule below, read the installed Next major version (`node_modules/next/package.json`, falling back to the `next` range in `package.json`; do not guess or write version numbers from memory). Then:
+
+- Check whether the project's installed Next ships its own docs (`node_modules/next/dist/docs` if present) and the project's `AGENTS.md`/docs for local conventions; prefer those over this template where they differ.
+- Determine the router: `app/` (or `src/app/`) means App Router; `pages/` (or `src/pages/`) means Pages Router; both can coexist. Rules under "App Router" apply only to `app/`. If Pages Router, replace those with `getServerSideProps`/`getStaticProps`/`pages/api` equivalents, or state that the section is unverified.
+- APIs around caching defaults, `params`/`searchParams` (sync vs async), `fetch` caching, `middleware` naming, and lint tooling (`next lint` vs running ESLint directly) have changed between majors. Verify each against the installed version before writing it into AGENTS.md.
+
+## Detect
+
+Match when:
+
+- `next` in `dependencies`, AND
+- `next.config.js` / `next.config.mjs` / `next.config.ts` exists, or `app/` / `pages/` directory exists.
+
+Extra signals: `next-env.d.ts`, `.next/` in `.gitignore`, `middleware.ts` (or the successor name in newer majors), `next dev` in scripts. Router: see Version differences. Monorepo: detect per package.
+
+## Stack table rows
+
+Versions read from the manifest, never written by hand.
+
+| Layer      | Technology                                                            |
+| ---------- | --------------------------------------------------------------------- |
+| Framework  | Next.js (`next`), router: App / Pages (as detected)                   |
+| UI         | React (`react`, `react-dom`)                                          |
+| Language   | TypeScript (`typescript`)                                             |
+| Styling    | Tailwind CSS / CSS Modules / other, whichever found                   |
+| Components | shadcn/ui (`components.json`) / Radix / MUI, whichever found          |
+| Data/API   | Route handlers / Server Actions / external API / ORM (as found)       |
+| Testing    | Vitest or Jest + Testing Library; Playwright for E2E (as found)       |
+| Lint       | ESLint (`eslint-config-next`)                                         |
+| Format     | Prettier                                                              |
+| Hosting    | Vercel / Docker / other (from config files, if evident)               |
+
+## Expected scripts
+
+| Placeholder        | Script names to look for   | Fallback                                           |
+| ------------------ | -------------------------- | -------------------------------------------------- |
+| `{{CMD_DEV}}`      | `dev`                      | `{{RUN}} next dev`                                 |
+| `{{CMD_BUILD}}`    | `build`                    | `{{RUN}} next build`                               |
+| `{{CMD_LINT}}`     | `lint`                     | `{{RUN}} next lint` or `{{RUN}} eslint .` (per version) |
+| `{{CMD_TYPECHECK}}`    | `type-check`, `typecheck`  | `{{RUN}} tsc --noEmit`                             |
+| `{{CMD_TEST}}`     | `test`                     | `{{RUN}} vitest run` or `{{RUN}} jest`             |
+| `{{CMD_FORMAT}}`   | `format`                   | `{{RUN}} prettier --write .`                       |
+| `{{CMD_COVERAGE}}` | `test:coverage`, `coverage`| `{{RUN}} vitest run --coverage` / `jest --coverage`|
+
+Also look for `start` (`next start`) and `test:e2e` (Playwright). `next build` type-checks and may lint depending on version/config; still keep a standalone type-check script for CI and hooks.
+
+## Rules
+
+Assume App Router; see Version differences for Pages.
+
+- Server Components by default. Add `"use client"` only to the smallest leaf that needs state, effects, event handlers, or browser APIs. Never import server-only code (DB, secrets) into a client component; mark such modules with `import "server-only"`.
+- Fetch data in Server Components (or route handlers/server actions), not in client `useEffect`, unless it is genuinely client-driven. Be explicit about caching per request (`cache`, `revalidate`, `no-store`, tags) rather than relying on defaults, since defaults differ by major version.
+- Mutations: prefer Server Actions or route handlers. Validate all input server-side (e.g. Zod), authenticate/authorise inside every action and handler, and revalidate affected paths/tags after writes.
+- Route handlers (`app/**/route.ts`): export per-method functions, return `Response`/`NextResponse`, validate input, set appropriate status codes; do not assume they are cached unless configured.
+- Environment variables: only `NEXT_PUBLIC_*` reach the browser and are inlined at build time; everything else is server-only. Never put secrets in `NEXT_PUBLIC_*`. Keep `.env.example` current; validate env at startup with a schema module.
+- Images: use `next/image` with explicit dimensions (or `fill` + sized parent), configure remote hosts in `next.config` `images`. Fonts: use `next/font` (self-hosted, no layout shift).
+- Metadata: use the Metadata API (`export const metadata` / `generateMetadata`) per route/layout; provide title, description, and Open Graph as applicable.
+- Use `loading.tsx`, `error.tsx`, and `not-found.tsx` at meaningful route segments. Use `next/link` for internal navigation, `next/navigation` hooks (client only) for routing.
+- Middleware runs on every matched request in a restricted runtime: keep it light, use a `matcher`, do auth checks/redirects/headers only; no heavy libs or DB calls.
+- Keep secrets, DB clients, and ORM access in a server-only data layer (`src/server/` or `lib/server/`); expose only serialisable props to client components.
+- Set security headers (CSP, etc.) via `next.config` `headers()` or middleware.
+- TypeScript strict. No `any`. Do not disable ESLint rules in `eslint-config-next`.
+
+<!-- IF:ui -->
+
+## UI rules
+
+- Mobile-first: base styles for small screens, layer breakpoints upward; touch targets at least 44x44px; test at 320-375px.
+- Accessibility (WCAG 2.1 AA target): semantic HTML, labelled inputs, visible focus, keyboard operability, 4.5:1 text contrast, meaningful `alt`, ARIA only when native semantics are insufficient, respect `prefers-reduced-motion`. `eslint-config-next` includes some `jsx-a11y` rules; add `eslint-plugin-jsx-a11y` for full coverage if absent.
+- Design tokens: colors, spacing, radii, typography defined once (CSS variables / Tailwind theme) and referenced by components; no raw hex or magic numbers in components. Light/dark by swapping token values. Document in `docs/architecture/ui-design/theme.md`.
+- Component library: one primitives layer (shadcn/ui, Radix, MUI) used consistently. Vendored primitives are treated as third-party. Interactive primitives are Client Components; keep their wrappers thin so pages stay server-rendered.
+- Avoid layout shift: sized images via `next/image`, `next/font`, reserved space for async content. Provide skeletons via `loading.tsx` / `Suspense` boundaries.
+- Do not read `window`/`localStorage` during server render; guard or move into client effects to avoid hydration mismatches.
+
+<!-- ENDIF:ui -->
+
+## Testing
+
+- Unit/component: Vitest (`jsdom`, `@vitejs/plugin-react`) or Jest (`next/jest` preset) plus `@testing-library/react`, `user-event`, `jest-dom`. Configure path aliases identically to `tsconfig` `paths`.
+- Async Server Components are not supported by most unit runners; test their logic as plain functions, and cover the rendered result with E2E.
+- Route handlers and server actions: test as plain async functions with mocked collaborators, plus one integration/E2E path for auth.
+- E2E: Playwright against `next build && next start` (or the dev server locally); cover critical flows and auth. Keep in a separate script (`test:e2e`) from unit tests.
+- Coverage: v8 provider (Vitest) or Jest coverage; set global thresholds, exclude `.next/`, generated files, vendored UI, `*.d.ts`, config files. Never lower thresholds silently.
+- Query by role/label/text; use `userEvent`; mock at module boundaries (`next/navigation`, `next/headers`, fetch).
+
+## Repo map hint
+
+- `app/` or `src/app/` - routes: `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, route groups `(group)`, private folders `_folder`
+- `pages/` (Pages Router, if present), `pages/api/`
+- `components/` (and `components/ui/`), `lib/`, `hooks/`, `server/` or `actions/`
+- `middleware.ts` at root or `src/`
+- `public/` static assets
+- `next.config.*`, `next-env.d.ts` (generated, do not edit)
+- `e2e/` or `tests/`, `playwright.config.ts`
+- `docs/`, `.github/workflows/`
+
+## Common gotchas
+
+Seed `docs/LESSONS.md` from these only after verifying they apply to the installed Next version:
+
+- Only `NEXT_PUBLIC_*` variables are exposed to the browser and they are inlined at build time; changing one requires a rebuild, and secrets in them leak.
+- Importing a server-only module (DB client, secrets) into a `"use client"` file either fails the build or leaks code; use `server-only` to fail loudly.
+- Hydration mismatches come from render-time use of `window`, `Date.now()`, `Math.random()`, or locale formatting differing between server and client.
+- Data caching and route caching defaults have changed between majors; a page can be unexpectedly static or stale. Set caching explicitly and check the build output's static/dynamic markers.
+- Passing non-serialisable values (functions, class instances) from a Server to a Client Component as props fails at runtime.
+- `next/image` requires configured `images.remotePatterns` (or equivalent) for external hosts and explicit dimensions, else build/runtime errors or layout shift.
+- Middleware runs in a restricted runtime; Node-only APIs and many libraries are unavailable there.
+
+## Files to check in audit
+
+- `next.config.*` - `images`, `headers`, `redirects`, experimental flags, output mode
+- `tsconfig.json` - `strict`, `paths`, Next plugin entry; `next-env.d.ts` present and not hand-edited
+- `eslint.config.*` / `.eslintrc*` - `eslint-config-next` (core-web-vitals) extended, not disabled
+- `vitest.config.*` or `jest.config.*` - environment, alias parity, coverage `thresholds`, `.next` excluded
+- `playwright.config.ts` - base URL, web server command
+- `middleware.ts` - matcher scope
+- `.env.example` vs actual `process.env` / `NEXT_PUBLIC_*` usage; env validation module
+- `package.json` - scripts per the table above, `engines`
+- `.github/workflows/*` - lint, type-check, test, build, E2E

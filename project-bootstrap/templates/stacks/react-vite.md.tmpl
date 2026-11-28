@@ -1,0 +1,121 @@
+## Detect
+
+Match when ALL of these hold:
+
+- `vite.config.ts` / `vite.config.js` / `vite.config.mts` exists at the app root, AND
+- `react` and `react-dom` in `dependencies`, AND
+- `vite` in `devDependencies` (or `dependencies`).
+
+Strong extra signals: `@vitejs/plugin-react` (or `-swc`), `index.html` at the root with a `<script type="module" src="/src/main.tsx">`, `tsconfig.json` (or `tsconfig.app.json` / `tsconfig.build.json`), `vitest.config.*`.
+
+Not this stack if `next` is in dependencies (use `nextjs`). Monorepo: detect per package, not at the repo root.
+
+## Stack table rows
+
+Read versions from the manifest (`package.json`, lockfile); never write them from memory. Include only rows that are detected.
+
+| Layer      | Technology                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| UI         | React (`react`)                                                                               |
+| Language   | TypeScript (`typescript`, or `@typescript/native-preview` if `tsgo` is used)                  |
+| Build/dev  | Vite (`vite`) + plugin (`@vitejs/plugin-react` / `-swc`)                                      |
+| Styling    | Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`) / CSS Modules / styled lib, whichever found |
+| Components | shadcn/ui (`components.json`) / Radix / MUI / other, whichever found                          |
+| Routing    | `react-router` / `@tanstack/react-router` / none                                              |
+| Testing    | Vitest (`vitest`) + Testing Library (`@testing-library/react`), jsdom/happy-dom               |
+| Lint       | ESLint (`eslint`, flat config `eslint.config.*`)                                              |
+| Format     | Prettier (`prettier`)                                                                         |
+| Git hooks  | Husky + lint-staged, if present                                                               |
+
+## Expected scripts
+
+Look in `package.json` `scripts`. Map to `{{CMD_*}}` placeholders; if absent, use the fallback and flag it as a gap in the audit.
+
+| Placeholder       | Script names to look for      | Fallback                               |
+| ----------------- | ----------------------------- | -------------------------------------- |
+| `{{CMD_DEV}}`     | `dev`, `start`                | `{{RUN}} vite`                         |
+| `{{CMD_BUILD}}`   | `build`                       | `{{RUN}} vite build`                   |
+| `{{CMD_LINT}}`    | `lint`                        | `{{RUN}} eslint .`                     |
+| `{{CMD_TYPECHECK}}`   | `type-check`, `typecheck`     | `{{RUN}} tsc --noEmit` (or `tsgo`)     |
+| `{{CMD_TEST}}`    | `test`                        | `{{RUN}} vitest run`                   |
+| `{{CMD_FORMAT}}`  | `format`                      | `{{RUN}} prettier --write .`           |
+| `{{CMD_COVERAGE}}`| `test:coverage`, `coverage`   | `{{RUN}} vitest run --coverage`        |
+
+Note: `build` may already include type-checking (`tsc -b && vite build`). `vite build` alone does NOT type-check. Also check `preview` (`vite preview`) exists for verifying the production bundle.
+
+## Rules
+
+- TypeScript strict mode on. No `any`; prefer `unknown` + narrowing. Use `type` aliases or `interface` consistently per project convention.
+- Function components and hooks only. Keep components small; extract logic into custom hooks. Hooks follow the rules of hooks (lint enforced via `eslint-plugin-react-hooks`).
+- Server state belongs in a data-fetching layer (TanStack Query, SWR, or the backend client's hooks), not in `useEffect` + `useState`. Reserve `useState`/`useReducer` for local UI state; use context or a small store for genuinely global client state.
+- Client env vars are exposed only if prefixed `VITE_` and read via `import.meta.env`. They are public; never put secrets in them. Add every new var to `.env.example` and type it in `src/vite-env.d.ts` (`ImportMetaEnv`).
+- Use a path alias (e.g. `@/` -> `src/`) configured in BOTH `tsconfig` (`paths`) and `vite.config` (`resolve.alias`) and the test config. Keep them in sync.
+- Lazy-load route-level components with `React.lazy` + `Suspense` (or the router's lazy API). Avoid barrel files that defeat tree-shaking.
+- Do not hand-tune `build.rollupOptions.output.manualChunks` without verifying the production bundle runs (`vite build` + `vite preview`); bad chunk grouping can pass dev and crash prod.
+- Every list rendered with `.map` needs a stable `key` (not array index for reorderable data).
+- Handle loading, empty, and error states for every async view. Wrap the app in an error boundary.
+- Do not put derived data in state; compute it during render (`useMemo` only when measured).
+- Prefer named exports; one component per file; co-locate `Component.test.tsx` next to it.
+- Sanitise anything passed to `dangerouslySetInnerHTML`; avoid it where possible.
+
+<!-- IF:ui -->
+
+## UI rules
+
+- Mobile-first: write base styles for the smallest viewport, then layer up with breakpoints (`sm:`, `md:`, ...). Test at 320-375px width. Touch targets at least 44x44px.
+- Accessibility (target WCAG 2.1 AA): semantic HTML first (`button`, `a`, `nav`, `main`, `label`); every input has a label; visible focus states; full keyboard operability; text contrast at least 4.5:1; `alt` on images; use ARIA only where native semantics fall short; respect `prefers-reduced-motion`. Add `eslint-plugin-jsx-a11y`.
+- Design tokens: define colors, spacing, radii, typography as tokens (CSS variables / Tailwind theme, e.g. `@theme` in Tailwind v4 or `tailwind.config`). Components reference tokens, never raw hex or magic pixel values. Support light/dark by swapping token values, not by duplicating classes.
+- Document the palette and tokens in `docs/architecture/ui-design/theme.md` and keep it the single source of truth.
+- Component library: use one primitives layer (shadcn/ui, Radix, MUI, etc.) consistently. Generated/vendored primitives (e.g. `src/components/ui/**`) are treated as third-party: minimal edits, excluded from coverage.
+- Compose classes with a helper (`cn` = `clsx` + `tailwind-merge`) rather than string concatenation.
+- Use skeletons/spinners for loading and explicit empty and error UI; never render a blank screen.
+- Images: set `width`/`height` (avoid layout shift), use `loading="lazy"` below the fold, serve modern formats.
+
+<!-- ENDIF:ui -->
+
+## Testing
+
+- Runner: Vitest with `environment: "jsdom"` (or `happy-dom`), `globals: true` if the project uses global `describe/it/expect`. Add `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`.
+- Setup file (e.g. `src/test/setup.ts`) imports `@testing-library/jest-dom/vitest` and any global mocks (`matchMedia`, `ResizeObserver`, `IntersectionObserver`).
+- Test config: reuse `vite.config` plugins and the SAME `resolve.alias` as the app. `vitest.config.ts` may be separate from `vite.config.ts` (if separate, keep aliases in sync). Exclude `node_modules` and any `.claude/worktrees/**`.
+- Coverage: `provider: "v8"`, reporters `["text", "json", "html"]`. Exclude test utils, vendored UI primitives, `*.test.*`, `*.d.ts`. Set global `thresholds` (statements/branches/functions/lines) and raise them, never silently lower them; per-file overrides only with a stated reason.
+- Query by role/label/text (`getByRole`), not test IDs or class names. Use `userEvent`, not `fireEvent`. Assert behaviour, not implementation.
+- Mock at module boundaries (`vi.mock`); reset mocks between tests (`vi.clearAllMocks` / `restoreMocks: true`).
+- Optional E2E: Playwright for critical flows, kept separate from the unit `test` script.
+
+## Repo map hint
+
+Typical directories to look for and describe in `docs/architecture/overview.md`:
+
+- `src/main.tsx`, `src/App.tsx` - entry and root
+- `src/components/` (and `src/components/ui/` for primitives)
+- `src/pages/` or `src/routes/` - route views
+- `src/hooks/`, `src/lib/` or `src/utils/`, `src/types/`
+- `src/contexts/` or `src/store/` - client state
+- `src/test/` - setup and shared test utilities
+- `public/` - static assets; `index.html` - Vite entry
+- `docs/`, `scripts/`, `.github/workflows/`
+
+## Common gotchas
+
+Seed `docs/LESSONS.md` with these (verify each against the repo first; drop ones that do not apply):
+
+- Vite exposes only `VITE_`-prefixed vars to client code, and they end up in the public bundle. Secrets there are leaked; keep them server-side.
+- `vite build` does not type-check. Type errors reach prod unless `build` or CI also runs the type-check script.
+- Manual `manualChunks` grouping of `react` and friends can produce a bundle that works in dev but crashes in production (circular chunk init). Verify with `build` + `preview` before merging chunking changes.
+- Path aliases must be declared in `tsconfig` paths, `vite.config` alias, and the Vitest config; missing one breaks only that tool (editor, build, or tests).
+- Coverage thresholds fail the CI run, not individual tests; a new untested file can drop the global percentage below the gate. Add tests with the code.
+- Vitest asymmetric matchers (`expect.any`, `objectContaining`) return `any`, which trips `no-unsafe-assignment` under type-aware ESLint; cast the value. `vi.fn()` implementation params also need explicit annotations.
+- Vitest with `globals: true` needs `"types": ["vitest/globals"]` in the test tsconfig, or globals are untyped.
+
+## Files to check in audit
+
+- `tsconfig*.json` - `strict`, `noUncheckedIndexedAccess`, `paths` matching Vite alias; separate build vs test tsconfig consistency
+- `vite.config.*` - alias, plugins, `build` options, `define`, dev `server` settings
+- `vitest.config.*` - environment, `setupFiles`, `exclude`, coverage `thresholds` (drift downward is the key signal), alias parity with vite config
+- `eslint.config.*` - type-aware rules, react-hooks, jsx-a11y, ignores
+- `.prettierrc*` / `.prettierignore`
+- `package.json` - scripts present per the table above, lint-staged, `engines`
+- `.env.example` vs actual `import.meta.env.VITE_*` usage
+- `components.json` (shadcn) and Tailwind/theme config, if present
+- `.github/workflows/*` - runs lint, type-check, test (with coverage), build

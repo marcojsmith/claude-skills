@@ -1,0 +1,15 @@
+---
+name: project-status-doc
+description: "docs/STATUS.md is the live source of truth for done / in progress / next work in {{PROJECT_NAME}} - read it first, update it with every PR"
+metadata:
+  node_type: memory
+  type: project
+---
+
+<!-- Placeholders used: {{PROJECT_NAME}}. Delete this comment when rendered. -->
+
+`docs/STATUS.md` in the {{PROJECT_NAME}} repo tracks what is done, in progress, the prioritised backlog, operations commands and open product questions. `AGENTS.md` tells every agent to read it at session start and update it in the same PR. Detailed per-feature plans stay in `conductor/tracks/`.
+
+**Why:** the user works across many chats and wants context of what needs doing, what is done and what is in progress kept outside chat history.
+
+**How to apply:** at the start of any {{PROJECT_NAME}} task, read `docs/STATUS.md` before planning. When starting, finishing or re-scoping work, update it. Do not rely on chat history for state.

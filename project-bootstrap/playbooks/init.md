@@ -14,7 +14,8 @@ Read the repo. Record each fact and where it came from.
 | Test runner, coverage thresholds          | `vitest.config.*` / `jest.config.*`                                                                                                   |
 | Stack (`react-vite`, `nextjs`)            | `templates/stacks/*` `## Detect`; if more than one or none match, ask                                                                 |
 | Default branch, remote URL                | `git symbolic-ref refs/remotes/origin/HEAD`, `git remote get-url origin`                                                              |
-| CI, formatter, hooks                      | `.github/workflows`, `.prettierrc*`, `.husky`, `lint-staged`                                                                          |
+| CI, formatter, hooks                      | `.github/workflows`, `.prettierrc*`, `.husky`, `lint-staged`, `core.hooksPath`                                                        |
+| Guards already present                    | ESLint `max-lines`, `scripts/check-slop.*`, knip, `scripts/security-scan.*`, `check` script; source roots and vendored/generated dirs |
 | Existing docs                             | any `*.md` outside `node_modules`; if substantial, stop and recommend `adopt`                                                         |
 | Repo map                                  | list real top-level and `src` directories; never invent                                                                               |
 | User shell                                | tool shell (Git Bash / PowerShell); needed for the memory file                                                                        |
@@ -56,6 +57,8 @@ Render each template (see "Rendering templates" in `SKILL.md`). Independent grou
 | `conductor/spec.md.tmpl`, `plan.md.tmpl`    | (kept in the README as copy-paste templates)   | Not rendered until a track starts                                               |
 | `memory/*.tmpl`                             | user memory dir (see section 5)                | Outside the repo                                                                |
 
+Then install the slop and security guards (`templates/guards/README.md`): render `check-slop.ts` and `security-scan.sh` into `scripts/`, write `scripts/slop-baseline.json` as `{}`, add the `max-lines` rule (comments counted), knip and its config, the `check:slop` / `knip` / `scan` / `check` scripts, and run `check` and `scan` from the existing hook mechanism (or CI). Run each guard once; a new repo should be green. Fill `{{CMD_SLOP}}`, `{{CMD_KNIP}}`, `{{CMD_SCAN}}`, `{{CMD_CHECK}}`, `{{MAX_LINES}}`, `{{MAX_LINES_TEST}}` from what was wired. If the user declines a guard, drop its row from the command table and its mention from the "Slop" section rather than documenting a guard that does not run.
+
 Also ensure `README.md` exists (create a short one, or leave the existing one), and that it links to `AGENTS.md`, `docs/STATUS.md` and `docs/architecture/overview.md` instead of repeating stack and structure.
 
 ## 5. Memory (outside the repo)
@@ -72,6 +75,7 @@ Dir: `C:\Users\<user>\.claude\projects\<project-path-with-separators-as-dashes>\
 - No `{{...}}` or unrendered `IF` markers remain: search for `{{` and `<!-- IF`/`ENDIF`.
 - Every relative link resolves (see `playbooks/audit.md`, checks S3).
 - Run the formatter over the new markdown.
+- `check` and `scan` pass, and a deliberately bad comment (`// used to do X`) makes `check:slop` fail (then remove it).
 - `AGENTS.md` is at most ~200 lines.
 
-Then follow "Finish" in `SKILL.md`. Recommend the user runs `audit` once after their first few PRs to confirm STATUS is being maintained.
+Then follow "Finish" in `SKILL.md`. Recommend the user runs `audit` once after their first few PRs to confirm STATUS is being maintained, and then periodically (for example monthly) so the G checks catch slop the guards miss.

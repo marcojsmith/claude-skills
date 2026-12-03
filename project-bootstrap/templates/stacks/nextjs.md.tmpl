@@ -45,6 +45,10 @@ Versions read from the manifest, never written by hand.
 | `{{CMD_TEST}}`     | `test`                     | `{{RUN}} vitest run` or `{{RUN}} jest`             |
 | `{{CMD_FORMAT}}`   | `format`                   | `{{RUN}} prettier --write .`                       |
 | `{{CMD_COVERAGE}}` | `test:coverage`, `coverage`| `{{RUN}} vitest run --coverage` / `jest --coverage`|
+| `{{CMD_SLOP}}`     | `check:slop`               | wire from `templates/guards/` (gap)                |
+| `{{CMD_KNIP}}`     | `knip`, `lint:dead`        | `{{EXEC}} knip` (gap)                              |
+| `{{CMD_SCAN}}`     | `scan`, `security`         | wire from `templates/guards/` (gap)                |
+| `{{CMD_CHECK}}`    | `check`, `check:ci`, `verify` | wire per `templates/guards/README.md` (gap)     |
 
 Also look for `start` (`next start`) and `test:e2e` (Playwright). `next build` type-checks and may lint depending on version/config; still keep a standalone type-check script for CI and hooks.
 
@@ -114,7 +118,8 @@ Seed `docs/LESSONS.md` from these only after verifying they apply to the install
 
 - `next.config.*` - `images`, `headers`, `redirects`, experimental flags, output mode
 - `tsconfig.json` - `strict`, `paths`, Next plugin entry; `next-env.d.ts` present and not hand-edited
-- `eslint.config.*` / `.eslintrc*` - `eslint-config-next` (core-web-vitals) extended, not disabled
+- `eslint.config.*` / `.eslintrc*` - `eslint-config-next` (core-web-vitals) extended, not disabled; `max-lines` on with `skipComments: false`, exemptions limited to generated/vendored files
+- Slop guards per `templates/guards/README.md` - `scripts/check-slop.ts`, `scripts/slop-baseline.json`, `knip.json`, `scripts/security-scan.sh`, all wired into `check` and the pre-push step
 - `vitest.config.*` or `jest.config.*` - environment, alias parity, coverage `thresholds`, `.next` excluded
 - `playwright.config.ts` - base URL, web server command
 - `middleware.ts` - matcher scope

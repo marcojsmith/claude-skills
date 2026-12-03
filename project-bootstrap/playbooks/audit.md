@@ -2,12 +2,12 @@
 
 Goal: find where a project has gone out of sync with the doc system, or with its own reality (code, config, branches), and where files are missing, duplicated or stale. **Read-only: change nothing.** Output a findings report that `sync` can act on.
 
-Honour `--scope` (`docs` = S, D, P, H checks on docs; `conductor` = C checks; `memory` = M checks; `all` = everything).
+Honour `--scope` (`docs` = S, D, P, H checks on docs; `conductor` = C checks; `memory` = M checks; `all` = everything, including G).
 
 ## How to run
 
 1. Detect the stack and load its module from `templates/stacks/` (its `## Files to check in audit` list feeds D-checks).
-2. Run the checks below. Independent groups can be given to subagents in parallel when delegation is on (one group each: S+M, D, C, P+H); tell them read-only and to return findings in the format below.
+2. Run the checks below. Independent groups can be given to subagents in parallel when delegation is on (one group each: S+M, D, C, P+H, G); tell them read-only and to return findings in the format below.
 3. Do the judgement checks (J) yourself; they need reading.
 4. Merge, de-duplicate and rank findings; print the report.
 
@@ -75,6 +75,25 @@ Reality wins for facts (commands, versions, directories); rules are decisions an
 - **H6 Frozen docs.** Archived originals without a dated banner explaining that they are historical -> `low`.
 - **H7 Oversized docs.** Any doc over ~600 lines that is not reference material -> `low`.
 
+### G: Slop guards and sweep
+
+Guards are described in `templates/guards/README.md`. Running a guard is read-only; do not pass `--update`.
+
+- **G1 Guards present.** `max-lines` in the ESLint config, `scripts/check-slop.ts` + `scripts/slop-baseline.json`, knip (dependency + config), `scripts/security-scan.sh`. Missing -> `medium`, fix `approve` (see "Existing repos" in the guards README).
+- **G2 Guards wired.** Each guard runs in the `check` script and in the pre-push hook or CI, and `AGENTS.md` names them. Present but not run anywhere -> `high` (a guard nobody runs is a false promise).
+- **G3 Guards loosened.** `max-lines` has `skipComments: true`, raised limits, or exemptions beyond generated/vendored files; the slop baseline grew (`git log -p -- scripts/slop-baseline.json`: any commit adding entries or raising numbers after adoption); `RULES` entries removed; knip `ignore` lists that hide real code. -> `high`, fix `decision`.
+- **G4 Guards green.** Run `check:slop`, knip and lint on the default branch. Failures -> `high`.
+- **G5 Coverage-ignore markers.** `Grep` for `v8 ignore`, `istanbul ignore`, `c8 ignore`. Markers with no `-- reason` -> `low`; markers whose reason is generic, or that cover more than the one unreachable line -> `medium` (list them; confirming reachability is a follow-up, not part of the audit).
+- **G6 Slop sweep** (what the guards cannot catch; report counts and the worst offenders, not every hit):
+  - Files over the `max-lines` limit when comments count, if the limit skips comments.
+  - Comment density per source root (comment lines / code lines) and the ten densest files.
+  - Duplicated blocks: `npx jscpd --min-lines 12 --reporters console <roots>`; pairs that are the same logic -> `medium`.
+  - Re-export-only files (every statement is `export ... from`), pass-through wrappers, one-use helpers.
+  - Catches that swallow errors (`catch` blocks that neither rethrow, return an error, nor surface it).
+  - Doc comments that restate the signature; commented-out code.
+
+  Rank G6 findings into work packages and **offer to file them as one tracking issue** (sections with file lists and checkboxes), so the cleanup runs as small PRs rather than one large one. Do not file it without a yes.
+
 ### M: Memory
 
 - **M1 Memory dir.** `MEMORY.md` exists; every index line points to a real file; every memory file has valid frontmatter (`name`, `description`, `metadata.type`) and appears in the index; `project_status_doc.md` exists. -> `medium`.
@@ -84,6 +103,7 @@ Reality wins for facts (commands, versions, directories); rules are decisions an
 
 - Rules that contradict the code, config or hooks (for example a rule says "never X" and the codebase does X everywhere).
 - Rules with no enforcement that are clearly ignored; rules the user overrode in practice.
+- Rules that invite slop (for example "document every export", "comment complex logic" without "why, not what").
 - README versus `AGENTS.md` giving different guidance for the same task.
 - Stale prose describing replaced tools or processes (auth provider, hosting, test runner).
 - Content in `AGENTS.md` that should be a LESSON or an ADR, and lessons that are really rules.

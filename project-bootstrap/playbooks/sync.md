@@ -17,7 +17,8 @@ Apply in this order; within a group, one finding at a time when the diff is non-
 3. **Reality-to-docs** (drift where the code is right): update commands, versions, repo map, thresholds and referenced paths in the docs to match the repo. Read the real value again just before writing it.
 4. **Structure** (`approve` kind): move finished tracks to `conductor/archive/` (and set their entry in STATUS and CHANGELOG), remove leftover registry/index/metadata files, collapse duplicate rule files, remove or link repeated facts, retire backlog files that duplicate the tracker. Each removal is listed and approved first; use `git mv` or `git rm` by explicit path.
 5. **Decisions** (`decision` kind): present each conflict with both sides quoted and a recommendation. Apply only the chosen side. If a rule is stricter than enforcement, ask whether to add enforcement (hook, CI, lint) or relax the rule. Record any real choice as an ADR and any surprise as a LESSON.
-6. **STATUS last:** update `docs/STATUS.md` (in progress, next, done, open questions, `Last updated`) so it reflects the state after the sync, including anything left unresolved.
+6. **Guards** (G findings): wire a present-but-unwired guard; add a missing one following "Existing repos" in `templates/guards/README.md` (never wire a guard that fails; clean up first or record the plan). Revert a loosened guard only after the user confirms (`decision`). G6 sweep findings are not fixed here: file them as one tracking issue if the user agrees, and link it from STATUS "Next".
+7. **STATUS last:** update `docs/STATUS.md` (in progress, next, done, open questions, `Last updated`) so it reflects the state after the sync, including anything left unresolved.
 
 Rules for every change:
 

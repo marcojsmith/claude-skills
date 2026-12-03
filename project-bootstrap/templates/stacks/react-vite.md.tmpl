@@ -40,6 +40,10 @@ Look in `package.json` `scripts`. Map to `{{CMD_*}}` placeholders; if absent, us
 | `{{CMD_TEST}}`    | `test`                        | `{{RUN}} vitest run`                   |
 | `{{CMD_FORMAT}}`  | `format`                      | `{{RUN}} prettier --write .`           |
 | `{{CMD_COVERAGE}}`| `test:coverage`, `coverage`   | `{{RUN}} vitest run --coverage`        |
+| `{{CMD_SLOP}}`    | `check:slop`                  | wire from `templates/guards/` (gap)    |
+| `{{CMD_KNIP}}`    | `knip`, `lint:dead`           | `{{EXEC}} knip` (gap)                  |
+| `{{CMD_SCAN}}`    | `scan`, `security`            | wire from `templates/guards/` (gap)    |
+| `{{CMD_CHECK}}`   | `check`, `check:ci`, `verify` | wire per `templates/guards/README.md` (gap) |
 
 Note: `build` may already include type-checking (`tsc -b && vite build`). `vite build` alone does NOT type-check. Also check `preview` (`vite preview`) exists for verifying the production bundle.
 
@@ -113,7 +117,8 @@ Seed `docs/LESSONS.md` with these (verify each against the repo first; drop ones
 - `tsconfig*.json` - `strict`, `noUncheckedIndexedAccess`, `paths` matching Vite alias; separate build vs test tsconfig consistency
 - `vite.config.*` - alias, plugins, `build` options, `define`, dev `server` settings
 - `vitest.config.*` - environment, `setupFiles`, `exclude`, coverage `thresholds` (drift downward is the key signal), alias parity with vite config
-- `eslint.config.*` - type-aware rules, react-hooks, jsx-a11y, ignores
+- `eslint.config.*` - type-aware rules, react-hooks, jsx-a11y, ignores; `max-lines` on with `skipComments: false`, exemptions limited to generated/vendored files
+- Slop guards per `templates/guards/README.md` - `scripts/check-slop.ts`, `scripts/slop-baseline.json`, `knip.json`, `scripts/security-scan.sh`, all wired into `check` and the pre-push step
 - `.prettierrc*` / `.prettierignore`
 - `package.json` - scripts present per the table above, lint-staged, `engines`
 - `.env.example` vs actual `import.meta.env.VITE_*` usage

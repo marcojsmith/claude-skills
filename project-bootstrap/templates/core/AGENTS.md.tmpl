@@ -3,6 +3,7 @@ TEMPLATE NOTE - delete this comment when rendered.
 Placeholders: {{PROJECT_NAME}} {{PURPOSE}} {{PKG_MANAGER}} {{RUN}} {{CMD_DEV}} {{CMD_LINT}}
 {{CMD_TYPECHECK}} {{CMD_TEST}} {{CMD_TEST_FILE}} {{CMD_COVERAGE}} {{CMD_BUILD}} {{CMD_FORMAT}}
 {{COVERAGE_THRESHOLD}} {{DEFAULT_BRANCH}} {{REPO_URL}} {{DATE}} {{EXTRA_COMMANDS}} {{STACK_RULES}} {{EXEC}}
+{{CMD_SLOP}} {{CMD_KNIP}} {{CMD_SCAN}} {{CMD_CHECK}} {{MAX_LINES}} {{MAX_LINES_TEST}}
 Optional blocks: IF:ui, IF:delegation, IF:coderabbit, IF:versioning, IF:deploy
 -->
 
@@ -41,6 +42,10 @@ When you start, finish or change the scope of work, update `docs/STATUS.md` in t
 | `{{CMD_COVERAGE}}`      | Run tests with coverage                            |
 | `{{CMD_BUILD}}`         | Production build                                   |
 | `{{CMD_FORMAT}}`        | Format code                                        |
+| `{{CMD_SLOP}}`          | Comment slop guard (see "Slop")                    |
+| `{{CMD_KNIP}}`          | Dead files, exports and dependencies               |
+| `{{CMD_SCAN}}`          | Secret scan (blocking) and dependency advisories   |
+| `{{CMD_CHECK}}`         | Everything that must pass before a PR              |
 {{EXTRA_COMMANDS}}
 
 Package manager: `{{PKG_MANAGER}}`. Scripts run via `{{RUN}}`.
@@ -64,14 +69,24 @@ Package manager: `{{PKG_MANAGER}}`. Scripts run via `{{RUN}}`.
 - Every module needs tests; cover success and failure paths; mock external dependencies.
 - Global coverage thresholds (enforced in the test config, currently {{COVERAGE_THRESHOLD}}) must pass before you commit.
 - Run `{{CMD_COVERAGE}}` to refresh the coverage report.
+- A coverage-ignore marker (`v8 ignore`, `istanbul ignore`) is only for genuinely unreachable code: one narrow line with a reason (`/* v8 ignore next -- <why it cannot run> */`). Never use one to hide reachable code, and never write a contrived test instead.
 
 ## Type safety and style
 
 - **Strict typing.** Avoid escape-hatch types (untyped/"any"-style values); use specific types, interfaces, type guards and assertions.
 - **No lint-suppression directives.** Refactor to comply instead. Remove stale or unused directives.
-- **Document** all exported functions, components and types (JSDoc or the language equivalent).
-- Use meaningful names, modular reusable code and composition. Comment complex logic.
+- **Document** an export only where its name and types do not already say it: why, constraints, units, side effects. No doc comment that restates the signature.
+- Use meaningful names, modular reusable code and composition. Comment the why of non-obvious logic, never the what.
 - Formatting and generic style are enforced by the linter and formatter; do not restate them by hand.
+
+## Slop: every line must earn its place
+
+Comments and code are both liabilities. If a reader loses nothing when a line is deleted, delete it. This applies to anything, not only the examples below; a review may reject slop that is not listed.
+
+- **Comments** say what the code cannot: why, a constraint, a non-obvious external behaviour. Slop: history narration ("used to", "previously", PR or issue numbers; git and `docs/CHANGELOG.md` hold history); restating the code or its types; filler and hedging; a TODO with no owner or issue (`TODO(name)` / `TODO(#n)`); commented-out code; long headers (about 5 lines at most, link to a spec for more); comments that drift from the behaviour (change them in the same edit). External-API facts go in `docs/`, not comments.
+- **Code** slop: dead branches and unused exports; defensive checks for states that cannot happen; pass-through wrappers, one-use helpers and re-export-only files; duplicated helpers or blocks (search for an existing one first); over-broad `try`/`catch` that swallows errors; names that repeat their context (`user.userName`).
+- **Files** stay focused: about {{MAX_LINES}} lines ({{MAX_LINES_TEST}} for tests), comments counted. Split by purpose when one grows past that.
+- **Guards** (all in `{{CMD_CHECK}}`): lint enforces `max-lines` with comments counted; `{{CMD_SLOP}}` (`scripts/check-slop.ts`) bans history narration and owner-less TODOs in comments and comment blocks over 10 lines; `{{CMD_KNIP}}` finds dead code. Ban a new comment pattern by adding one line to the script's `RULES`. `scripts/slop-baseline.json` lists pre-existing long blocks and may only shrink (run the script with `--update` after trimming). A comment the rules wrongly flag takes `slop-ok: <reason>`. Never loosen a guard to get green.
 
 ## Naming conventions (enforced via linting)
 
@@ -111,7 +126,7 @@ Add language- or framework-specific rows (e.g. component files) in the stack rul
 1. **Plan** — Define scope, list files to change, identify data needs. Anything spanning more than one PR gets a track in `conductor/tracks/` (`spec.md` + `plan.md`); single-PR fixes need only an issue and the PR.
 2. **Test** — Write or update tests _before_ building; they should fail first.
 3. **Build** — Implement (data/schema → backend → frontend, as applicable).
-4. **Verify** — `{{CMD_LINT}}` → `{{CMD_TEST}}` → `{{CMD_TYPECHECK}}` → `{{CMD_BUILD}}`. All must pass.
+4. **Verify** — `{{CMD_CHECK}}` (lint, slop, knip, type-check, tests with coverage, build). All must pass.
 <!-- IF:coderabbit -->
 5. **Review** — Run the CodeRabbit CLI on uncommitted changes (see section 4).
 6. **Push** — Branch, commit, push, open a PR, and update `docs/STATUS.md` in that PR.
@@ -126,7 +141,7 @@ Add language- or framework-specific rows (e.g. component files) in the stack rul
 - Branch names: `feature/description` or `bugfix/description` (`chore/`, `docs/`, `fix/` are fine for non-feature work).
 - Commit format: `<type>(<scope>): <description>` with types `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`. Example: `feat(auth): add remember-me option`.
 - Group related changes per commit. No unrelated changes in one commit.
-- Before committing, `{{CMD_LINT}}` → `{{CMD_TEST}}` → `{{CMD_BUILD}}` must pass.
+- Before opening a PR, `{{CMD_CHECK}}` must pass. The pre-push step also runs `{{CMD_SCAN}}`; never bypass hooks.
 
 <!-- IF:versioning -->
 ## Semantic versioning
@@ -170,7 +185,7 @@ Code implemented to spec; tests written and passing; coverage thresholds met; li
 <!-- ENDIF:coderabbit -->
 ## Review focus areas
 
-Code quality, readability, type safety; adherence to standards and naming; test coverage; security; unused imports/variables/code and stale lint-suppression directives; incomplete or placeholder code; documentation accuracy.
+Code quality, readability, type safety; adherence to standards and naming; test coverage (tautological or over-mocked tests, coverage-ignore markers without a real reason); security; slop (see "Slop": narrating comments, dead code, duplicated helpers, swallowed errors); stale lint-suppression directives; incomplete or placeholder code; documentation accuracy.
 
 ---
 

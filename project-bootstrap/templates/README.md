@@ -11,6 +11,7 @@ Every `*.tmpl` file here is rendered by `init` (and by `sync`/`adopt` when a fil
 | `conductor/`  | `README` (layout, lifecycle) and the per-track `spec.md` / `plan.md` templates (copied into each new track)                   |
 | `memory/`     | Project memory files and the `MEMORY.md` index                                                                                 |
 | `stacks/`     | Stack modules merged at `{{STACK_RULES}}`; see `stacks/README.md`                                                              |
+| `guards/`     | Slop and security guards (`check-slop.ts`, `security-scan.sh`) and how to wire them; see `guards/README.md`                    |
 
 ## Placeholders
 
@@ -23,6 +24,8 @@ Values come from repo detection (`playbooks/init.md` section 1) or the user. Nev
 | `{{RUN}}`                                                                                                        | Script runner prefix: `bun run`, `npm run`, `pnpm`, `yarn`                                                         |
 | `{{EXEC}}`                                                                                                       | One-off package executor: `bunx`, `npx`, `pnpm dlx`, `yarn dlx`                                                    |
 | `{{CMD_DEV}}` `{{CMD_LINT}}` `{{CMD_TYPECHECK}}` `{{CMD_TEST}}` `{{CMD_TEST_FILE}}` `{{CMD_COVERAGE}}` `{{CMD_BUILD}}` `{{CMD_FORMAT}}` | Full commands taken from the manifest scripts. `{{CMD_TEST_FILE}}` runs one test file. Verify each exists.        |
+| `{{CMD_SLOP}}` `{{CMD_KNIP}}` `{{CMD_SCAN}}` `{{CMD_CHECK}}`                                                      | Guard commands and the aggregate `check` script (see `guards/README.md`). Verify each exists after wiring.          |
+| `{{MAX_LINES}}`, `{{MAX_LINES_TEST}}`                                                                            | `max-lines` limits read from the ESLint config; defaults 300 and 600 for a new repo                                |
 | `{{COVERAGE_THRESHOLD}}`                                                                                         | Number read from the test config (or agreed with the user)                                                         |
 | `{{DEFAULT_BRANCH}}`, `{{REPO_URL}}`                                                                             | From git                                                                                                           |
 | `{{DATE}}`                                                                                                       | Today, `YYYY-MM-DD`                                                                                                |

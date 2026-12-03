@@ -1,6 +1,6 @@
 ---
 name: project-bootstrap
-description: Set up, adopt, audit or re-sync the agent-context doc system of any project (AGENTS.md rules, docs/STATUS/CHANGELOG/LESSONS/decisions/architecture/product, conductor tracks, PR template, project memory). Modes - init (new repo), adopt (migrate existing docs), audit (read-only drift review), sync (apply audit fixes). Stacks - react-vite, nextjs. Use when the user says "bootstrap project docs", "init agent docs", "set up AGENTS.md / STATUS.md / conductor", "adopt/migrate docs", "audit project docs", "is this project out of sync", "clean up the docs", or starts a new project.
+description: Set up, adopt, audit or re-sync the agent-context doc system of any project (AGENTS.md rules incl. slop rules and guards, docs/STATUS/CHANGELOG/LESSONS/decisions/architecture/product, conductor tracks, PR template, project memory). Modes - init (new repo), adopt (migrate existing docs), audit (read-only drift review), sync (apply audit fixes). Stacks - react-vite, nextjs. Use when the user says "bootstrap project docs", "init agent docs", "set up AGENTS.md / STATUS.md / conductor", "adopt/migrate docs", "audit project docs", "is this project out of sync", "clean up the docs", "add slop guards", "check for slop", or starts a new project.
 argument-hint: "[init|adopt|audit|sync] [--stack react-vite|nextjs|auto] [--scope all|docs|conductor|memory] [--dry-run] [--no-delegation] [--path <dir>]"
 ---
 
@@ -53,6 +53,8 @@ One home per kind of information. Other files link, never copy.
 Root also has `README.md` (for humans) and `CLAUDE.md` = `@AGENTS.md` (or `.claude/rules/claude.md` that imports it plus the Claude-only delegation rule).
 
 Maintenance rules baked into the generated files: `AGENTS.md` stays under ~200 lines (detail moves to `docs/`); STATUS keeps only the last ~10 Done items; every PR updates STATUS; non-obvious findings go to LESSONS, real choices to an ADR; frozen documents get a dated banner and are not edited.
+
+Code rules baked in too: `AGENTS.md` has a "Slop" section (every line must earn its place), and `init` installs guards that enforce what a machine can check — `max-lines` with comments counted, a comment slop script with a shrink-only baseline, knip, and a secret/dependency scan — wired into `check` and the pre-push step (`templates/guards/`). `audit` checks the guards are present, wired, green and not loosened, and sweeps for the slop they miss (G checks).
 
 ## Guardrails (all modes)
 

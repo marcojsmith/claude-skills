@@ -50,6 +50,7 @@ Branch first: `git fetch && git checkout -b docs/restructure-docs origin/<defaul
 4. **Conductor.** Keep only `README.md`, `tracks/`, `archive/`, `opencode_tasks/`. Move finished plans to `archive/`; give live plans `spec.md` and `plan.md`. Drop per-track index/metadata files and any registry file (the folder listing plus STATUS is the registry). Move originals with partial value to `docs/archive/`.
 5. **STATUS.** Create it last, from what is now known: in-progress work (open branches and PRs), the prioritised next items, the last ~10 done items, ops commands, and every open question the migration surfaced.
 6. **Housekeeping.** Add the docs checklist to the PR template, append the `.gitignore` snippet, untrack `conductor/opencode_tasks/` (`git rm -r --cached`), and update `README.md` to link instead of repeat.
+7. **Guards.** Do not install them in the docs-migration PR. Run the audit's G checks, report what is missing and how much existing code each guard would flag, and propose the rollout in "Existing repos" of `templates/guards/README.md` as separate PRs (cleanup first, then wire each guard once it is green). Record the plan in STATUS "Next".
 
 ## 5. Verify
 

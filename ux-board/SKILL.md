@@ -190,7 +190,7 @@ Default order when nothing in the log points elsewhere: try the other provider's
 
 **To reassign:**
 1. Edit the seat's model in the board table in this file. Update the line-up in the frontmatter `description` and in the report template's **Board:** line so they match. Add a log row: `REASSIGNED <seat>: <old> → <new>, reason`.
-2. Commit and push only the skill's files: `git -C ~/claude-skills pull --rebase && git -C ~/claude-skills add ux-board && git -C ~/claude-skills commit -m "ux-board: reassign <seat> to <model>" && git -C ~/claude-skills push`. Stage nothing outside `ux-board/`.
+2. Commit and push only the skill's files: `git -C ~/claude-skills pull --rebase --autostash && git -C ~/claude-skills add ux-board && git -C ~/claude-skills commit -m "ux-board: reassign <seat> to <model>" && git -C ~/claude-skills push`. Stage nothing outside `ux-board/`.
 3. Tell the user in the final reply which seat changed and why.
 
 A reassignment during a session (after a seat fails twice) takes effect right away: settle the failed member's thread, launch a new thread for the seat with the new model, and give it the round-1 brief plus any files that round has produced. Record and commit it as above.

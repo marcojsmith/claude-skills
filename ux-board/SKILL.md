@@ -102,7 +102,7 @@ Every member brief is self-contained (children do not share your context) and co
    - **Research requests** (at most 3, optional): exact questions for the staff, with the finding IDs they would confirm or kill
 5. Limits: at most 12 findings, ranked; no finding without an evidence file reference; a guess about user behaviour must be marked as an assumption.
 
-Gate: all three files exist. If a member fails, retry once. If it fails again, give that seat to the next candidate model (either provider) for the rest of the session (step 6) and log it. If the fallback also fails, continue with two members and record the missing seat in the report.
+Gate: all three files exist. If a member fails, retry once. If it fails again, give that seat to the next candidate model (either provider) for the rest of the session (step 6) and log it. If the replacement also fails, continue with two members and record the missing seat in the report.
 
 **Between rounds (Haiku staff, in parallel):**
 - Note compiler: write `digest-r1.md` from the three round-1 files.
@@ -155,7 +155,7 @@ Add a row to [references/performance-log.md](references/performance-log.md): dat
 
 **Reassignment rules:**
 - **Probation**: a seat averages below 3.0 in one session. Mark it in the log.
-- **Reassign**: a seat on probation averages below 3.0 again, or any seat fabricates evidence, or fails twice in one session. Move the seat to the next fallback model for its slot.
+- **Reassign**: a seat on probation averages below 3.0 again, or any seat fabricates evidence, or fails twice in one session. Move the seat to the best-fitting candidate model, from either provider.
 - **Staff**: if Haiku keeps failing at a staff job, move that job to Sonnet (`model:"sonnet"`). Do not move staff work onto Opus or Astra; brains stay brains.
 - **Moves between Claude and Codex are allowed in both directions.** A Claude seat can go to a Codex model and a Codex seat to a Claude model. Pick whichever candidate fits the failure best, for example a seat that keeps missing accessibility issues may do better on Claude, and one that is weak on growth benchmarks may do better on Codex. Check the log for how each model did in other seats.
 - **Prefer a provider mix** (at least one Claude and one Codex member), because the two miss different things. A move that leaves every member on one provider is allowed only if it is clearly the better fit for that seat. Flag it in the report and the log, and next time look for a seat that would be just as good on the other provider.
@@ -189,4 +189,4 @@ A reassignment made during a session (after a seat fails twice) takes effect rig
 - **Ethical retention only.** Never recommend dark patterns (confirmshaming, roach-motel cancellation, fake scarcity, hidden costs, forced continuity, nagging). Flag any that already exist as Critical.
 - **Read-only.** The board does not change the product's code. Offer to hand the Top 5 to `design-to-ship` or `full-send` afterwards.
 - **Keep cost in line.** One round-1 and one round-2 call per seat. Use Astra on `high` reasoning, not `xhigh` or higher, unless the user asks or a reassignment requires it. Grunt work goes to Haiku staff, never to the brains.
-- **The skill can change only in this way.** The chair edits the board table, the fallback list and the performance log. Changes to the process itself (the rounds or the rules) need the user's approval.
+- **The skill can change only in this way.** The chair edits the board table, the candidate models table and the performance log. Changes to the process itself (the rounds or the rules) need the user's approval.

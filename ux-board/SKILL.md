@@ -17,7 +17,7 @@ A marketing executive board that reviews UI for **user experience and user reten
 | **Member B** | VP Growth & Retention | Codex GPT-6.2 Astra | `delegate_task` inside the chair thread (`instanceId:"codex"`, `model:"gpt-6.2-astra"`, `reasoningEffort:"high"`) | Activation, time-to-value, onboarding, habit loops, re-engagement, churn risk, ethical persuasion |
 | **Member C** | VP Brand & Conversion | Codex GPT-6.2 Astra | `delegate_task` inside the chair thread (same settings as B) | First impression, value proposition clarity, trust signals, visual hierarchy, CTAs, pricing and paywalls, perceived performance |
 
-Mixing providers is deliberate, because Claude and Codex miss different things. If the user asks for a different line-up for one run (for example the chair counted as one of the three, or other models), use it for that run and say so. Permanent changes to the line-up are made by the chair through the performance review in step 6.
+Mixing providers is deliberate, because Claude and Codex miss different things. Any seat can move to either provider through step 6. If the user asks for a different line-up for one run (for example the chair counted as one of the three, or other models), use it for that run and say so. Permanent changes to the line-up are made by the chair through the performance review in step 6.
 
 **This table is the live roster.** The chair may edit it (see step 6). Every seat's history is in [references/performance-log.md](references/performance-log.md).
 
@@ -102,7 +102,7 @@ Every member brief is self-contained (children do not share your context) and co
    - **Research requests** (at most 3, optional): exact questions for the staff, with the finding IDs they would confirm or kill
 5. Limits: at most 12 findings, ranked; no finding without an evidence file reference; a guess about user behaviour must be marked as an assumption.
 
-Gate: all three files exist. If a member fails, retry once. If it fails again, give that seat to the first fallback model for the rest of the session (step 6) and log it. If the fallback also fails, continue with two members and record the missing seat in the report.
+Gate: all three files exist. If a member fails, retry once. If it fails again, give that seat to the next candidate model (either provider) for the rest of the session (step 6) and log it. If the fallback also fails, continue with two members and record the missing seat in the report.
 
 **Between rounds (Haiku staff, in parallel):**
 - Note compiler: write `digest-r1.md` from the three round-1 files.
@@ -157,16 +157,26 @@ Add a row to [references/performance-log.md](references/performance-log.md): dat
 - **Probation**: a seat averages below 3.0 in one session. Mark it in the log.
 - **Reassign**: a seat on probation averages below 3.0 again, or any seat fabricates evidence, or fails twice in one session. Move the seat to the next fallback model for its slot.
 - **Staff**: if Haiku keeps failing at a staff job, move that job to Sonnet (`model:"sonnet"`). Do not move staff work onto Opus or Astra; brains stay brains.
-- Keep the provider mix: at least one Claude seat and one Codex seat among the members, unless the user says otherwise.
+- **Moves between Claude and Codex are allowed in both directions.** A Claude seat can go to a Codex model and a Codex seat to a Claude model. Pick whichever candidate fits the failure best, for example a seat that keeps missing accessibility issues may do better on Claude, and one that is weak on growth benchmarks may do better on Codex. Check the log for how each model did in other seats.
+- **Prefer a provider mix** (at least one Claude and one Codex member), because the two miss different things. A move that leaves every member on one provider is allowed only if it is clearly the better fit for that seat. Flag it in the report and the log, and next time look for a seat that would be just as good on the other provider.
 
-**Fallback models** (check that they are available with `orchestrator_capabilities` before switching):
-- Claude seats: Opus 5.5 → Sonnet 5.5 (`claude-sonnet-5-5`, high effort)
-- Codex seats: GPT-6.2 Astra (high) → GPT-6.2 Sol (`gpt-6.2-sol`, high) → GPT-6.2 Astra (xhigh)
+**Candidate models** (check that they are available with `orchestrator_capabilities` before switching; any seat can take any candidate):
+
+| Model | Provider | How the seat runs | Notes |
+|---|---|---|---|
+| Claude Opus 5.5 | Claude | `Agent`, `model:"opus"` | Strongest Claude judge |
+| Claude Sonnet 5.5 | Claude | `Agent`, `model:"sonnet"` | Cheaper Claude option; good for UI critique |
+| GPT-6.2 Astra (high) | Codex | `delegate_task`, `instanceId:"codex"`, `model:"gpt-6.2-astra"`, `reasoningEffort:"high"` | Codex flagship |
+| GPT-6.2 Sol (high) | Codex | `delegate_task`, `instanceId:"codex"`, `model:"gpt-6.2-sol"`, `reasoningEffort:"high"` | Strong reviewer, cheaper than Astra |
+| GPT-6.2 Astra (xhigh) | Codex | as Astra, `reasoningEffort:"xhigh"` | Only when a seat needs more depth than high gives |
+
+Default order when nothing in the log points elsewhere: try the other provider's top model first (Opus ↔ Astra), then the same provider's next model (Sonnet or Sol).
+
 - The chair seat is not reassigned by the chair. If the user is unhappy with the chair, they change it.
 
 **To reassign:**
-1. Edit the board table in this file (the model, and how the seat runs if it changes provider) and add a log row: `REASSIGNED <seat>: <old> → <new>, reason`.
-2. Commit and push only the skill's files: `git -C ~/claude-skills add ux-board && git -C ~/claude-skills commit -m "ux-board: reassign <seat> to <model>" && git -C ~/claude-skills push`. Stage nothing outside `ux-board/`.
+1. Edit the board table in this file: the model, and the "How it runs" column when the provider changes (Claude seats run as a native `Agent` and Codex seats as a `delegate_task`; the round briefs are otherwise the same). Update the line-up in the frontmatter `description` and in the report template's **Board:** line so they match. Add a log row: `REASSIGNED <seat>: <old> → <new>, reason`.
+2. Commit and push only the skill's files: `git -C ~/claude-skills pull --rebase && git -C ~/claude-skills add ux-board && git -C ~/claude-skills commit -m "ux-board: reassign <seat> to <model>" && git -C ~/claude-skills push`. Stage nothing outside `ux-board/`.
 3. Tell the user in the final reply which seat changed and why.
 
 A reassignment made during a session (after a seat fails twice) takes effect right away for the rest of that session, and is also recorded and committed as above.

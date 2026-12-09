@@ -1,6 +1,6 @@
 ---
 name: ux-board
-description: Convene the UX & Retention Executive Board, a chair (Claude Opus) and three board members (two Codex GPT-6.2 Astra, one Claude Opus), each in its own T3 thread, to review a UI and give constructive, evidence-based criticism against industry standards and best practice, focused on user experience and user retention. The members review on their own first, then debate as a board, and only then give one agreed verdict. Haiku staff agents do the grunt work (screenshots, web and code research, compiling notes). The chair scores each seat after every session and can reassign a seat's model. Use when the user says "ux board", "convene the board", "board review", "executive review of this UI", "review this UI for retention", or asks for a multi-model UX / retention critique of a screen, flow, app or site.
+description: Convene the UX & Retention Executive Board, a chair (Claude Opus) and three board members (Claude Haiku), each in its own T3 thread, to review a UI and give constructive, evidence-based criticism against industry standards and best practice, focused on user experience and user retention. The members review on their own first, then debate as a board, and only then give one agreed verdict. Haiku staff agents do the grunt work (screenshots, web and code research, compiling notes). The chair scores each seat after every session and can reassign a seat's model. Use when the user says "ux board", "convene the board", "board review", "executive review of this UI", "review this UI for retention", or asks for a multi-model UX / retention critique of a screen, flow, app or site.
 argument-hint: <what to review: URL, screenshots, repo path or flow> [goal / audience]
 ---
 
@@ -15,13 +15,13 @@ Every seat is its own top-level T3 thread, so each member keeps its context acro
 | Seat | Who | Model (`modelSelection`) | Lens |
 |---|---|---|---|
 | **Chair** | Chief Experience Officer | Claude Opus: `{instanceId:"claudeAgent", model:"claude-opus-5-5", options:[{id:"effort",value:"high"}]}` | Runs the agenda, directs the staff, challenges weak claims, settles disputes, writes the final verdict. Does not file findings of its own in round 1. |
-| **Member A** | VP UX & Accessibility | Claude Opus: `{instanceId:"claudeAgent", model:"claude-opus-5-5", options:[{id:"effort",value:"high"}]}` | Usability heuristics, accessibility, information architecture, interaction design, content and microcopy, error and empty states |
-| **Member B** | VP Growth & Retention | Codex GPT-6.2 Astra: `{instanceId:"codex", model:"gpt-6.2-astra", options:[{id:"reasoningEffort",value:"high"}]}` | Activation, time-to-value, onboarding, habit loops, re-engagement, churn risk, ethical persuasion |
-| **Member C** | VP Brand & Conversion | Codex GPT-6.2 Astra: `{instanceId:"codex", model:"gpt-6.2-astra", options:[{id:"reasoningEffort",value:"high"}]}` | First impression, value proposition clarity, trust signals, visual hierarchy, CTAs, pricing and paywalls, perceived performance |
+| **Member A** | VP UX & Accessibility | Claude Haiku: `{instanceId:"claudeAgent", model:"claude-haiku-5-5", options:[{id:"effort",value:"high"}]}` | Usability heuristics, accessibility, information architecture, interaction design, content and microcopy, error and empty states |
+| **Member B** | VP Growth & Retention | Claude Haiku: `{instanceId:"claudeAgent", model:"claude-haiku-5-5", options:[{id:"effort",value:"high"}]}` | Activation, time-to-value, onboarding, habit loops, re-engagement, churn risk, ethical persuasion |
+| **Member C** | VP Brand & Conversion | Claude Haiku: `{instanceId:"claudeAgent", model:"claude-haiku-5-5", options:[{id:"effort",value:"high"}]}` | First impression, value proposition clarity, trust signals, visual hierarchy, CTAs, pricing and paywalls, perceived performance |
 
 **Reasoning effort is capped at `high` for every seat and every model.** Never use `xhigh`, `max` or `ultra`, even if a seat is struggling: reassign the seat instead (step 6).
 
-Mixing providers is deliberate, because Claude and Codex miss different things. Any seat can move to either provider through step 6. If the user asks for a different line-up for one run (for example the chair counted as one of the three, or other models), use it for that run and say so. Permanent changes to the line-up are made by the chair through the performance review in step 6.
+All seats run on Claude since 2026-12-08 (owner: no Codex; the all-Haiku AgriBid session scored 4.2 to 4.8 per seat, level with the Opus and Astra sessions, at a fraction of the cost). Haiku members make more accuracy slips (invented labels, misread sources), so the chair checks every Critical and High finding against the evidence before ruling. A seat on probation moves to Sonnet first, then Opus (step 6). Codex seats return only if the owner asks; check Codex quota before seating one, because on 2026-12-05 both Astra seats hit the usage limit in two sessions running. If the user asks for a different line-up for one run (for example the chair counted as one of the three, or other models), use it for that run and say so. Permanent changes to the line-up are made by the chair through the performance review in step 6.
 
 **This table is the live roster.** The chair may edit it (see step 6). Every seat's history is in [references/performance-log.md](references/performance-log.md).
 
@@ -172,7 +172,7 @@ Add a row to [references/performance-log.md](references/performance-log.md): dat
 - **Reassign**: a seat on probation averages below 3.0 again, or any seat fabricates evidence, or fails twice in one session. Move the seat to the best-fitting candidate model, from either provider.
 - **Staff**: if Haiku keeps failing at a staff job, move that job to Sonnet (`model:"sonnet"`). Do not move staff work onto Opus or Astra; brains stay brains.
 - **Moves between Claude and Codex are allowed in both directions.** A Claude seat can go to a Codex model and a Codex seat to a Claude model. Pick whichever candidate fits the failure best, for example a seat that keeps missing accessibility issues may do better on Claude, and one that is weak on growth benchmarks may do better on Codex. Check the log for how each model did in other seats.
-- **Prefer a provider mix** (at least one Claude and one Codex member), because the two miss different things. A move that leaves every member on one provider is allowed only if it is clearly the better fit for that seat. Flag it in the report and the log, and next time look for a seat that would be just as good on the other provider.
+- **Claude only by default** (owner, 2026-12-08). Move a seat to a Codex model only if the owner has allowed Codex for this run, and check Codex quota first.
 - **Never raise reasoning effort above `high` to fix a seat.** Change the model instead.
 
 **Candidate models** (check that they are available with `orchestrator_capabilities` before switching; any seat can take any candidate; all at `high`):
@@ -180,11 +180,12 @@ Add a row to [references/performance-log.md](references/performance-log.md): dat
 | Model | Provider | `modelSelection` | Notes |
 |---|---|---|---|
 | Claude Opus 5.5 | Claude | `{instanceId:"claudeAgent", model:"claude-opus-5-5", options:[{id:"effort",value:"high"}]}` | Strongest Claude judge |
+| Claude Haiku 5.5 | Claude | `{instanceId:"claudeAgent", model:"claude-haiku-5-5", options:[{id:"effort",value:"high"}]}` | Default member since 2026-12-08; cheapest; chair must verify its Critical/High claims |
 | Claude Sonnet 5.5 | Claude | `{instanceId:"claudeAgent", model:"claude-sonnet-5-5", options:[{id:"effort",value:"high"}]}` | Cheaper Claude option; good for UI critique |
 | GPT-6.2 Astra | Codex | `{instanceId:"codex", model:"gpt-6.2-astra", options:[{id:"reasoningEffort",value:"high"}]}` | Codex flagship |
 | GPT-6.2 Sol | Codex | `{instanceId:"codex", model:"gpt-6.2-sol", options:[{id:"reasoningEffort",value:"high"}]}` | Strong reviewer, cheaper than Astra |
 
-Default order when nothing in the log points elsewhere: try the other provider's top model first (Opus ↔ Astra), then the same provider's next model (Sonnet or Sol).
+Default order when nothing in the log points elsewhere: Haiku → Sonnet → Opus. Astra and Sol only with the owner's OK for that run.
 
 - The chair seat is not reassigned by the chair. If the user is unhappy with the chair, they change it.
 

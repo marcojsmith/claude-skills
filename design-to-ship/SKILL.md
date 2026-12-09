@@ -10,7 +10,7 @@ You are the coordinator. You design with the user, workers implement, a reviewer
 
 Phases: 0 Readiness, 1 Discover, 2 Design (mockups), 3 Plan, 4 Build (one worker at a time), 5 Review, 6 Merge and ship, 7 Close out.
 
-Tool notes (T3 Code): load deferred tools with ToolSearch before use (`t3_thread_launch`, `t3_thread_wait`, `t3_thread_read`, `t3_thread_send`, `orchestrator_capabilities`, `watch_pull_request`, `link_pull_request`, `unwatch_pull_request`, `request_secret`). Without T3 tools, use the Agent tool for workers and run the same phases.
+Tool notes (T3 Code): load deferred tools with ToolSearch before use (`t3_thread_launch`, `t3_thread_wait`, `t3_thread_read`, `t3_thread_send`, `orchestrator_capabilities`, `link_pull_request`, `request_secret`). Use `watch_pull_request` only for a PR you hand to the user, never for one you merge yourself: it wakes on every bot comment. Without T3 tools, use the Agent tool for workers and run the same phases.
 
 ## Phase 0: Readiness checklist (stop and fix before designing)
 
@@ -58,13 +58,13 @@ Rules: mockups only, nothing in the product repo changes (except saving approved
 
 Quota is shared; many half-finished threads waste it. Launch ONE worker, merge its PR, then the next. Read-only helpers (investigators, reviewers) may run in parallel within a turn.
 
-Launch with `t3_thread_launch`: new top-level thread, `workspaceStrategy` worktree with a `feat/...` or `fix/...` branch, `baseRef` the default branch, `startFromOrigin: true`. Worker briefs are the only context the worker has. Include:
+Launch with `t3_thread_launch`: new top-level thread, `workspaceStrategy` worktree with a `feat/...` or `fix/...` branch, `baseRef` the default branch, `startFromOrigin: true`. Models, review tiers and the brief format follow the `thread-orchestrator` skill: Haiku workers, a Sonnet coordinator, and the brief template in `thread-orchestrator/references/brief-template.md` (decisions already made, decisions the worker must not make, checked references). Worker briefs are the only context the worker has. Include:
 
 - the goal and the approved design: absolute path(s) to the mockup files in the repo, which screens apply, what is out of scope;
 - the exact rules: read AGENTS.md and the STATUS doc first; the gate command; version bump and release-note rules; docs to update; file size and style limits; test expectations (pure logic in testable modules with unit tests, bug fixes start with a failing test);
 - data and safety: never read or print secrets, never touch production, list owed production operations in the report;
 - verification: run in a phone-size viewport (portrait and landscape as relevant) and screenshot before opening the PR; say what cannot be verified without a real device or second account;
-- workflow: fetch the default branch and merge it if behind, run the gate, push, open the PR (conventional commit title), do not merge, do not ask questions (choose defaults and list them), commit and PR attribution lines;
+- workflow: fetch the default branch and merge it if behind, run the full gate once at the end, push, open the PR (conventional commit title), do not merge, do not watch the PR or wait on bot checks, commit and PR attribution lines. For technical choices, pick a default and list it; for the product decisions the brief lists under "must not make", ask in one QUESTIONS message instead of choosing;
 - reporting: send `DONE <WP>: PR <url>, head <sha>, checks <state>, assumptions, owed ops, manual tests needed` (or `BLOCKED <WP>: ...`) to the coordinator thread id with `t3_thread_send` (mode auto), also as the final message, then stop.
 
 Workers cannot always message the coordinator. After launching, call `t3_thread_wait` on the worker thread (or read it with `t3_thread_read` when the user says it is done). When a thread finishes without a report, check `gh pr list` and read its last messages anyway. Never poll with sleep.
@@ -77,8 +77,8 @@ For every PR, before merging:
 
 1. **Mechanical:** `gh pr view N --json mergeStateStatus,statusCheckRollup,files`, secret scan of the diff, no `.env`, no build output, version and changelog rules satisfied, docs updated.
 2. **Gate:** the repo's gate command green (CI if it runs, otherwise the worker's local run plus the pre-push hook; re-run it yourself in a checkout of the PR branch when the change is risky: auth, storage and migrations, shared helpers, simulation, security).
-3. **Reviewer thread:** for non-trivial PRs, run a reviewer that did not write the code. Give it the diff or branch, not your conclusion, and ask for specific things: correctness bugs, data-loss and migration risk, security (auth checks, caller isolation, secrets), missing tests, and drift from the approved mockups. Use the `code-review` skill, or a fresh read-only subagent on the strongest model. Send small fixes back to the worker or fix them yourself on the branch; large findings go back as a new worker task.
-4. **UI review:** open the PR build (checkout the branch, run the dev server or use the preview deploy) and compare screenshots with the approved mockups at phone width, portrait and landscape, light and dark if relevant, empty and error states. List differences; accept, fix, or ask the user. Close dev servers you started.
+3. **Reviewer, by tier** (see `thread-orchestrator` "Review tiers"): run a reviewer that did not write the code. Give it the diff or branch, not your conclusion, and ask for specific things: correctness bugs, data-loss and migration risk, security (auth checks, caller isolation, secrets), missing tests, and drift from the approved mockups. **Crucial** changes (auth, schema, money and paid calls, save/merge, state machines, shared helpers, other people's data) get an Opus read-only subagent, plus an Astra second review when security-sensitive. **Standard** changes (copy, layout, one-page UI, tests, docs, mechanical refactors) get a Sonnet read-only subagent. Send small fixes back to the worker or fix them yourself on the branch; large findings go back as a new worker task.
+4. **UI review:** open the PR build (checkout the branch, run the dev server or use the preview deploy) and compare screenshots with the approved mockups at phone width, portrait and landscape, light and dark if relevant, empty and error states. If the PR changes a shared layout or shell, screenshot every route that uses it, not only the target screen. List differences; accept, fix, or ask the user. Close dev servers you started.
 5. Findings come back as a short list: blocker / should fix / note. Blockers must be fixed before merge.
 
 Gate: no blockers, gate green, UI matches the approved design or differences are accepted by the user.
@@ -86,7 +86,7 @@ Gate: no blockers, gate green, UI matches the approved design or differences are
 ## Phase 6: Merge and ship
 
 - Standing authorisation: merge only when the user has authorised it for this work (ask once at Phase 0). Otherwise ask before each merge.
-- Merge the way the repo says (squash by default) and delete the branch. A "could not remove worktree" message after merge is harmless; confirm the PR state is MERGED.
+- Merge the way the repo says (squash by default) and delete the branch. Don't watch the PR for this: run `thread-orchestrator/scripts/merge-when-ready.sh N --checks "<required checks>"` in the background (Bash `run_in_background`, then `t3_background_wait`). It waits only for the required checks, ignores bot comments, and merges. A "could not remove worktree" message after merge is harmless; the script confirms MERGED.
 - Update the local default branch (`git checkout main && git pull`). Deploy from merged default branch only, never from a worker branch.
 - Run owed production operations yourself, one at a time, with the documented command. Anything destructive or outward-facing (production databases, DNS, publishing, changing live environment variables) needs the user's confirmation unless already authorised. Report exactly what you changed and how to undo it.
 - Verify live: version or cache string, bundle hash, key asset returns 200, and any read-only check you can do. Label anything unverified as unverified and give the user exact steps for what needs a real device, login or second account.

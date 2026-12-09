@@ -4,6 +4,7 @@ Placeholders: {{PROJECT_NAME}} {{PURPOSE}} {{PKG_MANAGER}} {{RUN}} {{CMD_DEV}} {
 {{CMD_TYPECHECK}} {{CMD_TEST}} {{CMD_TEST_FILE}} {{CMD_COVERAGE}} {{CMD_BUILD}} {{CMD_FORMAT}}
 {{COVERAGE_THRESHOLD}} {{DEFAULT_BRANCH}} {{REPO_URL}} {{DATE}} {{EXTRA_COMMANDS}} {{STACK_RULES}} {{EXEC}}
 {{CMD_SLOP}} {{CMD_KNIP}} {{CMD_SCAN}} {{CMD_CHECK}} {{MAX_LINES}} {{MAX_LINES_TEST}}
+{{REQUIRED_CHECKS}} {{MERGE_METHOD}}
 Optional blocks: IF:ui, IF:delegation, IF:coderabbit, IF:versioning, IF:deploy
 -->
 
@@ -142,6 +143,7 @@ Add language- or framework-specific rows (e.g. component files) in the stack rul
 - Commit format: `<type>(<scope>): <description>` with types `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`. Example: `feat(auth): add remember-me option`.
 - Group related changes per commit. No unrelated changes in one commit.
 - Before opening a PR, `{{CMD_CHECK}}` must pass. The pre-push step also runs `{{CMD_SCAN}}`; never bypass hooks.
+- **Run the full check once.** While working, run only targeted checks (one test file, type-check, lint). Run `{{CMD_CHECK}}` once, after the last code change, and don't rerun it unless code changed since the last green run. If the pre-push hook also runs the full check, it must skip a tree that already passed (cache the passing tree hash).
 
 <!-- IF:versioning -->
 ## Semantic versioning
@@ -154,6 +156,7 @@ Update the `package.json` version in the **same PR** as the changes: patch for f
 - One PR per feature/fix, with a clear description referencing relevant issues (`Closes #n`).
 - All automated tests must pass before requesting review.
 - Fill in the PR template checklist, including the docs items.
+- **Required checks:** {{REQUIRED_CHECKS}}. Only these gate a merge; preview deploys, bot reviewers and other checks do not. PRs are {{MERGE_METHOD}}-merged and the branch is deleted.
 
 ## Definition of done
 

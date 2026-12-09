@@ -1,7 +1,7 @@
 # UX & Retention Board Report: <subject>
 
 **Date:** <YYYY-MM-DD> · **Scope:** <screens / flow> · **Audience:** <users> · **Goal:** <metric>
-**Board:** Chair: Claude Opus · A: VP UX & Accessibility (Claude Opus) · B: VP Growth & Retention (GPT-6.2 Astra) · C: VP Brand & Conversion (GPT-6.2 Astra)
+**Board:** Chair: Claude Opus · A: VP UX & Accessibility (Claude Haiku) · B: VP Growth & Retention (Claude Haiku) · C: VP Brand & Conversion (Claude Haiku)
 **Evidence:** <n> screens at mobile 390 and desktop 1440 · Lighthouse a11y <score> / perf <score>
 
 ## Board verdict

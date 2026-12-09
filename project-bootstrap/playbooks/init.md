@@ -59,6 +59,10 @@ Render each template (see "Rendering templates" in `SKILL.md`). Independent grou
 
 Then install the slop and security guards (`templates/guards/README.md`): render `check-slop.ts` and `security-scan.sh` into `scripts/`, write `scripts/slop-baseline.json` as `{}`, add the `max-lines` rule (comments counted), knip and its config, the `check:slop` / `knip` / `scan` / `check` scripts, and run `check` and `scan` from the existing hook mechanism (or CI). Run each guard once; a new repo should be green. Fill `{{CMD_SLOP}}`, `{{CMD_KNIP}}`, `{{CMD_SCAN}}`, `{{CMD_CHECK}}`, `{{MAX_LINES}}`, `{{MAX_LINES_TEST}}` from what was wired. If the user declines a guard, drop its row from the command table and its mention from the "Slop" section rather than documenting a guard that does not run.
 
+**Worker setup (T3 Code).** If the project is a T3 project, give it a `Worktree setup` script with `runOnWorktreeCreate: true` (`t3_project_update`), so every worker worktree has its env file and dependencies before the agent starts. Use one cross-shell `bun -e` command that copies `.env.local` from the main checkout when the worktree has none, then runs the package manager's frozen install, for example:
+`bun -e "const fs=require('fs');const src='<main checkout>/.env.local';if(fs.existsSync(src)&&!fs.existsSync('.env.local'))fs.copyFileSync(src,'.env.local');const r=Bun.spawnSync(['bun','install','--frozen-lockfile'],{stdio:['inherit','inherit','inherit']});process.exit(r.exitCode)"`
+Without it, every worker reinstalls dependencies and rediscovers missing env vars (Dec 2026: three projects, repeated in most workers).
+
 Also ensure `README.md` exists (create a short one, or leave the existing one), and that it links to `AGENTS.md`, `docs/STATUS.md` and `docs/architecture/overview.md` instead of repeating stack and structure.
 
 ## 5. Memory (outside the repo)

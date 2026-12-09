@@ -25,7 +25,7 @@ model on simple work, wakeups with nothing to act on, reviews that found nothing
 failed threads); 3 value (first-time-right workers, reviewers that found real bugs); 4 owner
 time a rule or automation would have saved; 5 leverage (repeated manual steps that could be a
 skill, script, template or schedule).
-Also check these known issues from last month and say whether each still happens:
+Also check these known issues from the previous review and say whether each still happens:
 <paste the open findings from baseline.md>
 
 Output, under ~900 words: a table (short-id | title | model | wall | runs | review rounds |

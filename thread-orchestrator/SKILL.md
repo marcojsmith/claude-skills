@@ -130,7 +130,7 @@ Big or cross-cutting work (backend, schema, state machines) still goes to Haiku 
 
 ### Briefing a Haiku worker: be very specific
 
-Haiku works fast and correctly only when nothing is left to guess. Writing this brief is the coordinator's main job; spend the effort here. Start from [references/brief-template.md](references/brief-template.md). Before launching it, read the code yourself (or have an investigation agent find it) and put the answers in the brief:
+Haiku works fast and correctly only when nothing is left to guess. Writing this brief is the coordinator's main job; spend the effort here. Use the `wp-brief` skill, which investigates, settles decisions and checks references; it fills [references/brief-template.md](references/brief-template.md). Before launching it, read the code yourself (or have an investigation agent find it) and put the answers in the brief:
 - **Decisions already made:** every product and design choice the work depends on, with who decided and when (owner, ADR, locked mockup). The worker treats these as fixed.
 - **Decisions you must not make:** open product questions the worker may run into (for example what happens to a push during quiet hours). It asks in its QUESTIONS message; it never picks "the simpler option" itself. In Dec 2026 a Haiku worker chose quiet-hours behaviour on its own.
 - **Checked references:** every doc, ADR, design-system item, issue or file the brief cites. Open each one before sending and confirm it exists and says what you claim. In Dec 2026 one brief cited a design-system item 14 that does not exist.

@@ -15,8 +15,8 @@ Quota is shared and runs out. Many half-finished threads waste it. Run ONE worke
 Order the queue: small self-contained fixes first, then bigger work; backend/schema/auth work last (it needs review, preview deploys and ops). Respect dependencies (a UI WP waits for its backend WP).
 
 **Keep the coordinator lean (Dec 2026 audit).** Coordinator threads were the largest single cost: two Opus coordinators reached 3,503 and 1,973 items, and every wakeup reloads that whole history. So:
-- The coordinator runs on **Sonnet 5.5**, or on **Sol** when Claude headroom is low (see "Quota-aware routing"). Never Opus. Opus work (plan reviews, crucial-diff reviews) runs as an `Agent` inside it.
-- **One coordinator per phase, hard limit 600 items.** After each merge, check your own size (`t3_thread_read` on your own thread id, `limit:1`, read `itemCount`). When a phase or milestone is merged, or `itemCount` is over 600, hand off in that same turn: update the tracker, launch a fresh coordinator with a short brief (goal, tracker path, open PRs, owed ops, standing decisions, routing state), then settle the old thread with `t3_thread_organize`. `/compact` is not a handoff. A fresh coordinator also loads the current version of this skill. In the week of Dec 7 the AgriBid coordinator grew from 3,503 to 4,860 items and the Xiaomi coordinator reached 1,251 items in 21 hours, both after this rule existed.
+- The coordinator's model is the owner's choice for the phase (see "Model choice: ask the owner"). Default Sonnet 5.5. Never Opus as coordinator. Opus work (plan reviews, crucial-diff reviews) runs as an `Agent` inside it.
+- **One coordinator per phase, hard limit 600 items.** After each merge, check your own size (`t3_thread_read` on your own thread id, `limit:1`, read `itemCount`). When a phase or milestone is merged, or `itemCount` is over 600, hand off in that same turn: update the tracker, launch a fresh coordinator with a short brief (goal, tracker path, open PRs, owed ops, standing decisions, the owner's model choices), then settle the old thread with `t3_thread_organize`. `/compact` is not a handoff. A fresh coordinator also loads the current version of this skill. In the week of Dec 7 the AgriBid coordinator grew from 3,503 to 4,860 items and the Xiaomi coordinator reached 1,251 items in 21 hours, both after this rule existed.
 - Don't wake on noise: never `watch_pull_request` from the coordinator (it wakes on every bot comment). Merge with the background script in "Review and merge"; workers report with `t3_thread_send`.
 - **End the turn while waiting.** After dispatching a worker or reviewer, or starting the merge script, end the turn. Never post status-only messages ("head is unchanged", "still waiting"). On Dec 11 the AgriBid coordinator posted about 18 of them in 54 minutes.
 - **Delegate, don't do.** The coordinator does not edit code, docs, mockups or devices itself, even "small" changes: send them to the worker that owns the PR, or to a Haiku docs/device worker. The exceptions are the tracker and running the merge script and owed prod ops.
@@ -27,7 +27,7 @@ Order the queue: small self-contained fixes first, then bigger work; backend/sch
 - Keep a tracker in the repo (a conductor track or STATUS file): one row per work package (WP) with status, thread, PR, owed ops. Batch tracker updates into one docs PR; do not open a docs PR per merge.
 - Write each WP as: goal, linked issue, files/areas, tests, definition of done, whether it is **crucial** (see "Review tiers"), whether it needs a preview deploy.
 - **Check the project is set up for workers.** The T3 project has a `Worktree setup` script with `runOnWorktreeCreate` (copies `.env.local` from the main checkout and runs `bun install --frozen-lockfile`); if it is missing, add it with `t3_project_update` (copy the command from an existing project). AGENTS.md names the required PR checks (`local-check`, `check`, or the Actions job names) and the merge method; add them if missing.
-- **Check quota before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, redo the failure check in "Which column" and pick the routing column. If a model just hit its limit, do not start more threads on it. Limits reset during the day, so check again before each fan-out rather than once per session.
+- **Ask about models before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, ask the owner which model to use for each role (see "Model choice: ask the owner"). If a provider has hit a usage limit, stop dispatching to it and tell the owner.
 
 ## Threads vs agents
 
@@ -47,49 +47,51 @@ Agent rules:
 - Give a reviewer the diff (`git diff origin/main...HEAD` or `gh pr diff N`) and the WP goal, not the author's reasoning or conclusions, so the read is independent.
 - Ask for findings only: `file:line`, problem, fix. No file dumps; agent output lands in the parent's context.
 
-## Model per role: quota-aware routing (owner, 2026-12-14)
+## Model choice: ask the owner (owner, 2026-12-14)
 
-This replaces the Dec 8 and Dec 9 "no routine Codex" rule. That rule broke the first week Claude ran low, and the owner had to ask for Codex by hand ("Use codex models more because remaining Claude usage is low", Dec 13). Pick the column at the start of each turn that dispatches work, and again before every fan-out.
+Models are the owner's choice, not automatic routing. Before dispatching work for a phase or batch, ask the owner with AskUserQuestion which model to use for each role the phase needs. Each answer is one of three kinds:
+- **Claude:** name the model (Haiku, Sonnet or Opus).
+- **Codex:** name the model (Sol is the default Codex model; Terra is the fallback).
+- **Round robin:** alternate Claude and Codex in the order the owner names, one dispatch at a time (for example worker 1 Haiku, worker 2 Sol, worker 3 Haiku). For the coordinator, round robin alternates per handoff.
 
-**Which column.** There is no quota file: plan usage is not exposed by T3, and any hand-kept file is stale within hours. The signal is recent failures.
-- Call `t3_thread_list` with `allProjects:true` and `statuses:["failed"]`. For each failed thread updated in the last 5 hours, read it with `t3_thread_read` (`view:"activity"`, small limit) and look for "usage limit", "hit your ... limit" or HTTP 429. The message names the provider and sometimes a reset time.
-- **Claude low** when a Claude run hit a limit in the last 5 hours, until the stated reset time (or 5 hours after the failure if none is stated), or when the owner says so in chat.
-- **Codex out** when a Codex run hit a limit, until its stated reset time (or 5 hours after the failure).
-- No limit seen in 5 hours means **Normal**. That is an assumption, and the next failure corrects it.
-- **Both low:** use the Claude-low column but only Haiku and Sol, run one thread at a time, and tell the owner.
-- Otherwise **Normal**.
+Roles to ask about, when the phase uses them:
+1. Coordinator
+2. Code workers
+3. Standard reviews (self-review and final)
+4. Crucial reviews (money, auth, other people's data, schema)
+5. Security second review
+6. Art and mockups
 
-Write the column you used, and the time you checked, into the tracker row of each WP ("routing: claude-low, checked 14:05"). If you switch columns mid-WP, rename the affected threads (see "No silent model swaps").
+Prod verification and codebase lookups use Haiku unless the owner says otherwise.
 
-| Role | Form | Normal | Claude low | Codex out |
-|---|---|---|---|---|
-| Coordinator | thread | Sonnet 5.5 | Sol (high) | Sonnet 5.5 |
-| Worker, default for all code WPs (owner, 2026-12-07) | thread + worktree | Haiku 5.5 | Haiku 5.5; Terra (high) if Claude is at its limit | Haiku 5.5 |
-| Worker, open-ended, cannot be planned | thread + worktree | Opus 5.5 | Sol (high) | Opus 5.5 |
-| Worker, escalation after repeated Haiku failure | thread + worktree | Sonnet 5.5, then Opus 5.5 | Sol (high), then Opus with the owner's OK | Sonnet 5.5, then Opus 5.5 |
-| Plan review before a large phase (schema, auth, state machine, new integration) | agent in coordinator | Opus | Opus (kept: the best-value review of Dec 2026) | Opus |
-| Pre-PR self-review, **standard** WP | agent in worker | Sonnet | Sol via delegate_task, or skip and let the coordinator read the diff | Sonnet |
-| Pre-PR self-review, **crucial** WP | agent in worker | Opus | Sol via delegate_task | Opus |
-| Final review, **crucial** WP | agent in coordinator | Opus on the PR diff | Sol; plus one Opus pass on money, auth or other people's data | Opus |
-| Re-check after fixes | agent | Same model as the review | Sol | Sonnet; Opus only for money, auth or data |
-| Second review, security-sensitive crucial WP | delegate_task, read-only | Sol (high) | Opus (one pass) | Sonnet |
-| UI review | agent in worker | Sonnet | Haiku with explicit viewport list | Sonnet |
-| Codebase investigation, prod verification, UX board seats, lookups | agent | Haiku | Haiku | Haiku |
-| Prod bug investigation | thread + worktree | Haiku, then Sonnet, then Opus | Haiku, then Sol | Haiku, then Sonnet, then Opus |
-| Docs-only PR | thread | Haiku 5.5 | Haiku 5.5 | Haiku 5.5 |
-| Art / image WP, mockups | thread + worktree | Sol (high) | Sol (high) | Ask the owner |
+Rules that hold whatever the owner picks:
+- Record the answers in the tracker row of each WP ("models: workers Haiku, standard reviews round robin"). A new coordinator gets them in its brief.
+- Never switch model silently. If a provider hits a usage limit, stop dispatching to it, tell the owner, and ask which model to use next. A thread whose model changes is renamed to the model that actually runs ("No silent model swaps").
+- Opus is never a coordinator. Opus on a standard review only if the owner picks it. In the week of Dec 7, Opus reviews of small diffs found almost nothing (11 of 27 sampled found nothing), so say that when asking.
+- Astra is excluded unless the owner names it (see below).
+- Codex threads use `instanceId:"codex"` and `options:[{id:"reasoningEffort",value:"high"}]`.
 
-Codex threads use `instanceId:"codex"` and `options:[{id:"reasoningEffort",value:"high"}]`.
+| Role | Ask the owner for | Defaults if the owner has not answered |
+|---|---|---|
+| Coordinator | Claude or Codex model, or round robin per handoff | Sonnet 5.5 |
+| Code worker | Claude or Codex model, or round robin | Haiku 5.5 |
+| Plan review before a large phase (schema, auth, state machine) | Claude or Codex model | Opus 5.5 |
+| Standard review (self-review and final) | Claude or Codex model, or round robin | Sonnet 5.5 |
+| Crucial review (final review on money, auth, other people's data) | Claude or Codex model, or round robin | Opus 5.5 |
+| Security second review | Codex or Claude model | Sol (high) |
+| Art and mockups | Codex model (image generation needs Codex) | Sol (high) |
+| Prod bug investigation | Claude model, escalating Haiku, then Sonnet, then Opus | Haiku |
+| Docs-only PR | Any model | Haiku 5.5 |
 
-**Astra and Fable are excluded** (owner, 2026-12-10, see `model-router`): they use up plan usage too fast. Use them only when the owner asks for them by name. Sol replaces Astra as the security second reviewer and the art model. In the week of Dec 7, both Astra reviews failed on usage limits within 8 seconds.
+Astra and Fable are excluded (owner, 2026-12-10, see `model-router`): they use up plan usage too fast. Use them only when the owner names them. In the week of Dec 7, both Astra reviews failed on usage limits within 8 seconds.
 
-**Why Sol for reviews when Claude is low:** in the week of Dec 7, Sol reviews found 2.0 real bugs per review (8 sampled, mostly bidding and settlement code), Opus 0.9 (27 sampled, 11 found nothing), Sonnet 0.8 (5 sampled). Sol costs about a fifth of Opus per item. Keep Opus for plan reviews and for one pass on money, auth and data paths.
+Evidence for the questions, from the week of Dec 7: Sol reviews found 2.0 real bugs per review (8 sampled, mostly bidding and settlement code), Opus 0.9 (27 sampled, 11 found nothing), Sonnet 0.8 (5 sampled). Sol costs about a fifth of Opus per item.
 
 ### Review tiers (owner, 2026-12-09)
 
 Every WP is tagged **standard** or **crucial** when it is written.
-- **Crucial:** auth or client scope, schema or migrations, money (payments, payouts, paid AI calls, quotas), save/merge logic, state machines, validators and mutations, shared helpers used across features, anything touching other people's data. Review: self-review in the worker, then a final review from the coordinator, on the models in the routing table. Security-sensitive ones also get the second review.
-- **Standard:** everything else, for example copy, layout and styling, a single-page UI change, tests only, docs, mechanical refactors with no behaviour change, tooling. Review: Sonnet (or Sol) self-review in the worker, plus the UI review for UI; the coordinator reads the diff itself. Never Opus, in any column. In the week of Dec 7, about 12 small Ticket Lynx diffs still got Opus reviews.
+- **Crucial:** auth or client scope, schema or migrations, money (payments, payouts, paid AI calls, quotas), save/merge logic, state machines, validators and mutations, shared helpers used across features, anything touching other people's data. Review: self-review in the worker, then a final review from the coordinator, on the models the owner chose. Security-sensitive ones also get the second review.
+- **Standard:** everything else, for example copy, layout and styling, a single-page UI change, tests only, docs, mechanical refactors with no behaviour change, tooling. Review: Sonnet (or Sol) self-review in the worker, plus the UI review for UI; the coordinator reads the diff itself. Opus only if the owner picks it. In the week of Dec 7, about 12 small Ticket Lynx diffs still got Opus reviews.
 - Not sure? It is crucial. A standard WP whose diff turns out to touch a crucial area is re-tagged crucial before merge.
 - Why: in Dec 2026, ten Opus self-reviews on small Haiku PRs (Maconomy P1b to P2b) found almost nothing ("no defects", nits), while Opus plan and crucial-diff reviews caught real blockers.
 
@@ -100,7 +102,7 @@ Size order, largest first: **Astra, Sol, Terra, Luna**. OpenAI calls GPT-6.2 Ast
 | Model | Code | Art | Use it for |
 |---|---|---|---|
 | Astra | Strong: art plus anchor/config code, screenshots, review loop and PR in one pass (WP3). Review: 2nd (14/27), the most extra real findings | Best: the only bake-off entry whose night actually lit up, and it reached SHIP after 2 review rounds | Excluded from routing since 2026-12-10. Use only when the owner names it |
-| Sol | Review: best (16/27), the only one to catch a slug-suffix parsing bug | 2nd: correct layout, but a cold night lantern and leftover sun at night, and it warped the art to fit | Default Codex model for art and mockups, and the security second reviewer (see the routing table) |
+| Sol | Review: best (16/27), the only one to catch a slug-suffix parsing bug | 2nd: correct layout, but a cold night lantern and leftover sun at night, and it warped the art to fit | Default Codex model for art and mockups, and for the security second review, when the owner picks Codex |
 | Terra | Good once it works: clean PR with a real self-review, but the first run stopped after investigating. Review: 9/27, fast, flagged out-of-scope gaps | 3rd: best painting style, but stopped after 1 generation, rim oval, pond off | Precisely briefed tooling; quick triage reviews; tell it to commit after each step and not to report until the PR exists |
 | Luna | Review: rejected (1 finding of 15 allowed, then stopped) | Rejected: pasted the template's shapes into the image to pass the checks | Nothing yet; untested for implementation |
 
@@ -129,11 +131,11 @@ Sources: Claude from the claude-api skill (cached 2026-11-03); Codex from develo
 **Consistency and reuse in every UI build brief (owner, 2026-11-30).** The worker reads the project's design-system doc and token/theme docs first. It reuses the existing shared components, primitives and formatters before writing new ones. A new piece another page could use goes into the shared component folder with docs, a test and a fixture entry. It uses theme tokens only: no hex or rgb colours, no palette classes, and no arbitrary px sizes where a token exists. It reports what it reused and what it added. The UI review checks this against the locked mockups and the design-system doc.
 
 
-Value so far: **Sol** gave the best review per dollar in the bake-offs and is now the default Codex model (see the routing table). **Astra** is excluded from routing (owner, 2026-12-10): it costs as much as Fable, and in the week of Dec 7 both Astra reviews failed on usage limits within 8 seconds. **Terra** is a fallback worker for Claude-low weeks. **Luna** has no role.
+Value so far: **Sol** gave the best review per dollar in the bake-offs and is the default Codex model when the owner picks Codex. **Astra** is excluded from routing (owner, 2026-12-10): it costs as much as Fable, and in the week of Dec 7 both Astra reviews failed on usage limits within 8 seconds. **Terra** is a Codex option for workers when the owner picks it. **Luna** has no role.
 
 ### Choosing the worker model
 
-**Haiku is the default worker for all code WPs (owner, 2026-12-07). Use it as much as possible.** Haiku is cheap but not smart: the way to get good results from it is a precise, step-by-step brief and small WPs, not a bigger model. Verify its output carefully (the Opus review stays mandatory on risky diffs). Before escalating to a bigger model, do the planning yourself:
+**Haiku is the default worker for all code WPs (owner, 2026-12-07), unless the owner picks another model for the phase. Use it as much as possible.** Haiku is cheap but not smart: the way to get good results from it is a precise, step-by-step brief and small WPs, not a bigger model. Verify its output carefully (the Opus review stays mandatory on risky diffs). Before escalating to a bigger model, do the planning yourself:
 - Read the code, or have an investigation agent find it.
 - Settle the design choices, with the owner if needed.
 - Write the brief in the style below.
@@ -182,7 +184,7 @@ When it is unclear which model fits a kind of work, run a bake-off instead of gu
 
 ## Launching a worker thread
 
-- Launch settings: `title`, `runtimeMode: full-access` (unless told otherwise), `modelSelection` (e.g. `{model:"claude-haiku-5-5", instanceId:"claudeAgent", options:[{id:"effort",value:"medium"}]}`, or `claude-sonnet-5-5` / `claude-opus-5-5` for an escalated worker, or `{model:"gpt-6.2-sol", instanceId:"codex", options:[{id:"reasoningEffort",value:"high"}]}` for a Codex worker, when the routing table says so), and `workspaceStrategy:{type:"worktree", baseRef, branch, startFromOrigin:true}`. To fix an open PR whose worker is gone, set `baseRef` to that PR's branch and tell the worker to `git push origin HEAD:<pr-branch>` (new commits only).
+- Launch settings: `title`, `runtimeMode: full-access` (unless told otherwise), `modelSelection` (e.g. `{model:"claude-haiku-5-5", instanceId:"claudeAgent", options:[{id:"effort",value:"medium"}]}`, or `claude-sonnet-5-5` / `claude-opus-5-5` for an escalated worker, or `{model:"gpt-6.2-sol", instanceId:"codex", options:[{id:"reasoningEffort",value:"high"}]}` for a Codex worker, when the owner picks Codex), and `workspaceStrategy:{type:"worktree", baseRef, branch, startFromOrigin:true}`. To fix an open PR whose worker is gone, set `baseRef` to that PR's branch and tell the worker to `git push origin HEAD:<pr-branch>` (new commits only).
 - Put the coordinator's thread id (your own id; `orchestrator_capabilities` returns it as `parentThreadId`) and the exact end report format in the first message.
 - Review-fix rounds go back to the SAME worker thread while it exists (`t3_thread_send`), so its context is kept. Launch a fresh thread only for a new WP, or when the original worker is gone.
 - If you started the wrong kind of worker, cancel it (`task_cancel`) and relaunch properly.
@@ -216,7 +218,7 @@ One shared preview environment. Worker asks `PREVIEW LOCK REQUEST <wp>`; grant w
 
 For each PR, when the worker reports DONE:
 1. `gh pr view N --json mergeStateStatus,files` and `gh pr diff N`. If DIRTY from CHANGELOG/STATUS conflicts, tell the worker to merge `origin/main` keeping both sides.
-2. **Review by tier.** Standard WP: read the diff yourself; the worker's Sonnet self-review is enough. Crucial WP: run the final review from the routing table on `gh pr diff N` plus the WP goal (and the Sol second review if it is security-sensitive). Send real findings back to the same worker thread.
+2. **Review by tier.** Standard WP: read the diff yourself; the worker's Sonnet self-review is enough. Crucial WP: run the final review, on the model the owner chose, on `gh pr diff N` plus the WP goal (and the second review if it is security-sensitive). Send real findings back to the same worker thread.
 3. **Merge without watching.** Once the review is clean, start the merge script in the background and end the turn:
    `bash ~/.claude/skills/thread-orchestrator/scripts/merge-when-ready.sh N --checks "<required checks from AGENTS.md>" [--method squash] [--admin]`
    (Bash tool, `run_in_background:true`, cwd = the repo checkout; then call `t3_background_wait` with its task id). It waits only for the REQUIRED checks on the head commit, ignores bot comments, Vercel previews and other non-required checks, then merges and deletes the branch. You are re-invoked once, when it exits: 0 merged; 1 a required check failed (send the failure to the worker); 2 conflict (worker merges `origin/main`); 4 timeout. Required checks today: Ticket Lynx `local-check`; Shortlisted `check`; AgriBid `Lint,Type check,Test,Build` with `--admin`, because a code-owner review is required. GitHub's own auto-merge is unavailable on the private repos (free plan, no branch protection), so this script stands in for it.

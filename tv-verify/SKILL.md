@@ -10,8 +10,8 @@ Real-device checks for Android TV builds (the Xiaomi TV Box work is the first us
 ## 1. Find the device
 
 1. `adb devices -l`. If the box is listed, go to step 2.
-2. If it is not listed, connect to the last known address: `adb connect <ip>:5555`. The box's IP changed once in Dec 2026 and broke ADB; reserve its address on the router (DHCP reservation) and record it here: `<ip>` (to fill in).
-3. If the address is unknown, ask the owner. Do not scan the LAN.
+2. If it is not listed, connect to the fixed address: `adb connect 192.168.68.66:5555`.
+3. If that fails, ask the owner. Do not scan the LAN.
 4. Use one device serial for the whole session. Pass `-s <serial>` to every adb call.
 
 ## 2. Install the build

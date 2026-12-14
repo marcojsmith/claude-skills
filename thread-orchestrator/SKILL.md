@@ -27,7 +27,7 @@ Order the queue: small self-contained fixes first, then bigger work; backend/sch
 - Keep a tracker in the repo (a conductor track or STATUS file): one row per work package (WP) with status, thread, PR, owed ops. Batch tracker updates into one docs PR; do not open a docs PR per merge.
 - Write each WP as: goal, linked issue, files/areas, tests, definition of done, whether it is **crucial** (see "Review tiers"), whether it needs a preview deploy.
 - **Check the project is set up for workers.** The T3 project has a `Worktree setup` script with `runOnWorktreeCreate` (copies `.env.local` from the main checkout and runs `bun install --frozen-lockfile`); if it is missing, add it with `t3_project_update` (copy the command from an existing project). AGENTS.md names the required PR checks (`local-check`, `check`, or the Actions job names) and the merge method; add them if missing.
-- **Check quota before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, read `~/.claude/skills/model-router/quota.md` and pick the routing column (see "Quota-aware routing"). If a model just hit its limit, do not start more threads on it; write the limit and its reset time into `quota.md` so the next coordinator sees it.
+- **Check quota before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, redo the failure check in "Which column" and pick the routing column. If a model just hit its limit, do not start more threads on it. Limits reset during the day, so check again before each fan-out rather than once per session.
 
 ## Threads vs agents
 
@@ -51,13 +51,15 @@ Agent rules:
 
 This replaces the Dec 8 and Dec 9 "no routine Codex" rule. That rule broke the first week Claude ran low, and the owner had to ask for Codex by hand ("Use codex models more because remaining Claude usage is low", Dec 13). Pick the column at the start of each turn that dispatches work, and again before every fan-out.
 
-**Which column.** Read `~/.claude/skills/model-router/quota.md`.
-- **Claude low** when `quota.md` says Claude headroom is LOW, or a Claude run hit a 5-hour or weekly limit in the last 5 hours, or the owner says so.
-- **Codex out** when `quota.md` says the ChatGPT plan hit its limit and the reset time has not passed, or a Codex run just failed on a usage limit.
+**Which column.** There is no quota file: plan usage is not exposed by T3, and any hand-kept file is stale within hours. The signal is recent failures.
+- Call `t3_thread_list` with `allProjects:true` and `statuses:["failed"]`. For each failed thread updated in the last 5 hours, read it with `t3_thread_read` (`view:"activity"`, small limit) and look for "usage limit", "hit your ... limit" or HTTP 429. The message names the provider and sometimes a reset time.
+- **Claude low** when a Claude run hit a limit in the last 5 hours, until the stated reset time (or 5 hours after the failure if none is stated), or when the owner says so in chat.
+- **Codex out** when a Codex run hit a limit, until its stated reset time (or 5 hours after the failure).
+- No limit seen in 5 hours means **Normal**. That is an assumption, and the next failure corrects it.
 - **Both low:** use the Claude-low column but only Haiku and Sol, run one thread at a time, and tell the owner.
 - Otherwise **Normal**.
 
-Write the column you used into the tracker row of each WP ("routing: claude-low"). If you switch columns mid-WP, rename the affected threads (see "No silent model swaps").
+Write the column you used, and the time you checked, into the tracker row of each WP ("routing: claude-low, checked 14:05"). If you switch columns mid-WP, rename the affected threads (see "No silent model swaps").
 
 | Role | Form | Normal | Claude low | Codex out |
 |---|---|---|---|---|

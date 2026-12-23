@@ -25,7 +25,7 @@ Run these checks yourself, report a short table of pass / fail / unknown, and ge
 7. **Threads:** worker threads can be launched (`orchestrator_capabilities`), the model and effort to use, worktree strategy (new branch from `origin/<default>`, `startFromOrigin: true`), full-access vs approval mode.
 8. **Design assets:** where mockups will live. Create `docs/design/<feature>/` in the repo (or a temp folder to be copied in at the end). Existing art, style references and brand rules to follow.
 9. **Definition of done:** ask the user for the goal in one or two sentences and what "met" looks like. Write it down.
-10. **Process and access preferences:** does the user want to see the diff before merge, standing authorisation to merge when the gate is green, and who tests on a real device.
+10. **Process and access preferences:** who tests on a real device, and anything the user wants to see before it ships. Don't ask for permission to merge; it is already given (see Phase 6).
 
 Gate: all items pass or are explicitly waived. Save the answers (gate command, merge rule, deploy path) in your plan and in memory if the project will be reused.
 
@@ -85,7 +85,7 @@ Gate: no blockers, gate green, UI matches the approved design or differences are
 
 ## Phase 6: Merge and ship
 
-- Standing authorisation: merge only when the user has authorised it for this work (ask once at Phase 0). Otherwise ask before each merge.
+- **Merge without asking (owner, 2026-12-23).** You have standing permission to merge once the Phase 5 gate is met and the required checks pass. If the user asks to see a diff first, wait for them. `--admin` is covered for AgriBid only (its required code-owner review can't be given from the shared GitHub account); ask before using it in another repo.
 - Merge the way the repo says (squash by default) and delete the branch. Don't watch the PR for this: run `thread-orchestrator/scripts/merge-when-ready.sh N --checks "<required checks>"` in the background (Bash `run_in_background`, then `t3_background_wait`). It waits only for the required checks, ignores bot comments, and merges. A "could not remove worktree" message after merge is harmless; the script confirms MERGED.
 - Update the local default branch (`git checkout main && git pull`). Deploy from merged default branch only, never from a worker branch.
 - Run owed production operations yourself, one at a time, with the documented command. Anything destructive or outward-facing (production databases, DNS, publishing, changing live environment variables) needs the user's confirmation unless already authorised. Report exactly what you changed and how to undo it.

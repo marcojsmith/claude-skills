@@ -48,7 +48,7 @@ Run these checks and fix the brief until all pass:
 - [ ] Every function, component and helper named for reuse exists: `git grep -n "<name>" origin/main`.
 - [ ] Every product choice is in "already made" or "must NOT make".
 - [ ] The test command runs (`<cmd> --help` or a dry run if cheap).
-- [ ] Tier set; review agent named to match (Sonnet for standard, Opus for crucial).
+- [ ] Tier set; review agent named to match the models the owner confirmed for the phase (default: Sonnet for standard, Opus for crucial).
 - [ ] Coordinator thread id and the DONE format are filled in.
 
 Report to the caller: the brief path, the tier, the decisions you made, and any owner questions still open.

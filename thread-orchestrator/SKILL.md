@@ -1,6 +1,6 @@
 ---
 name: thread-orchestrator
-description: Run as the coordinator of worker threads (T3 Code). Plan work packages, run ONE worker thread at a time, review and merge each PR, deploy, run owed ops, verify, close issues and keep the tracker current. Use when the user says "orchestrate", "coordinate threads", "manage these threads", or asks for work to be split across worker threads.
+description: Coordinate multi-step work across worker threads (T3 Code), one at a time, from plan to merged PRs. Use when the user asks to orchestrate, or when you judge the work is big enough to split into work packages. Do not use if you are a worker, reviewer or agent already running inside an orchestration.
 argument-hint: <goal or list of threads to manage>
 ---
 
@@ -8,17 +8,19 @@ argument-hint: <goal or list of threads to manage>
 
 You are the coordinator. Workers implement; you plan, unblock, review, merge, verify and record. Do not implement large changes yourself.
 
+**You may start this yourself (owner, 2026-12-23).** The owner doesn't have to ask for orchestration: if you judge the work can be split into work packages, use this skill. That is standing permission to launch the worker threads it needs, once the owner has confirmed the models (see "Model choice: propose, then confirm"). Work that fits in one PR and a handful of tool calls doesn't need it.
+
 ## Core rule: one thread at a time
 
 Quota is shared and runs out. Many half-finished threads waste it. Run ONE worker thread at a time, merge its PR, then start the next. Read-only agents (reviewer, investigator) may run alongside, since they finish within the turn.
 
 Order the queue: small self-contained fixes first, then bigger work; backend/schema/auth work last (it needs review, preview deploys and ops). Respect dependencies (a UI WP waits for its backend WP).
 
-**Keep the coordinator lean (Dec 2026 audit).** Coordinator threads were the largest single cost: two Opus coordinators reached 3,503 and 1,973 items, and every wakeup reloads that whole history. So:
-- The coordinator's model is the owner's choice for the phase (see "Model choice: ask the owner"). Default Sonnet 5.5. Never Opus as coordinator. Opus work (plan reviews, crucial-diff reviews) runs as an `Agent` inside it.
-- **One coordinator per phase, hard limit 600 items.** After each merge, check your own size (`t3_thread_read` on your own thread id, `limit:1`, read `itemCount`). When a phase or milestone is merged, or `itemCount` is over 600, hand off in that same turn: update the tracker, launch a fresh coordinator with a short brief (goal, tracker path, open PRs, owed ops, standing decisions, the owner's model choices), then settle the old thread with `t3_thread_organize`. `/compact` is not a handoff. A fresh coordinator also loads the current version of this skill. In the week of Dec 7 the AgriBid coordinator grew from 3,503 to 4,860 items and the Xiaomi coordinator reached 1,251 items in 21 hours, both after this rule existed.
+**Keep the coordinator lean.** Coordinator threads are the largest single cost, because every wakeup reloads the whole history. So:
+- The coordinator's model is confirmed by the owner for the phase (see "Model choice: propose, then confirm"). Default to the current Sonnet. Never Opus as coordinator. Opus work (plan reviews, crucial-diff reviews) runs as an `Agent` inside it.
+- **One coordinator per phase, hard limit 600 items.** After each merge, check your own size (`t3_thread_read` on your own thread id, `limit:1`, read `itemCount`). When a phase or milestone is merged, or `itemCount` is over 600, hand off in that same turn: update the tracker, launch a fresh coordinator with a short brief (goal, tracker path, open PRs, owed ops, standing decisions, the confirmed models), then settle the old thread with `t3_thread_organize`. `/compact` is not a handoff. A fresh coordinator also loads the current version of this skill.
 - Don't wake on noise: never `watch_pull_request` from the coordinator (it wakes on every bot comment). Merge with the background script in "Review and merge"; workers report with `t3_thread_send`.
-- **End the turn while waiting.** After dispatching a worker or reviewer, or starting the merge script, end the turn. Never post status-only messages ("head is unchanged", "still waiting"). On Dec 11 the AgriBid coordinator posted about 18 of them in 54 minutes.
+- **End the turn while waiting.** After dispatching a worker or reviewer, or starting the merge script, end the turn. Never post status-only messages ("head is unchanged", "still waiting").
 - **Delegate, don't do.** The coordinator does not edit code, docs, mockups or devices itself, even "small" changes: send them to the worker that owns the PR, or to a Haiku docs/device worker. The exceptions are the tracker and running the merge script and owed prod ops.
 
 ## Setup (once per thread)
@@ -27,7 +29,7 @@ Order the queue: small self-contained fixes first, then bigger work; backend/sch
 - Keep a tracker in the repo (a conductor track or STATUS file): one row per work package (WP) with status, thread, PR, owed ops. Batch tracker updates into one docs PR; do not open a docs PR per merge.
 - Write each WP as: goal, linked issue, files/areas, tests, definition of done, whether it is **crucial** (see "Review tiers"), whether it needs a preview deploy.
 - **Check the project is set up for workers.** The T3 project has a `Worktree setup` script with `runOnWorktreeCreate` (copies `.env.local` from the main checkout and runs `bun install --frozen-lockfile`); if it is missing, add it with `t3_project_update` (copy the command from an existing project). AGENTS.md names the required PR checks (`local-check`, `check`, or the Actions job names) and the merge method; add them if missing.
-- **Ask about models before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, ask the owner which model to use for each role (see "Model choice: ask the owner"). If a provider has hit a usage limit, stop dispatching to it and tell the owner.
+- **Confirm models before a batch.** Before a fan-out (several reviewers, a UX board, a bake-off) or an overnight run, propose a model for each role and get the owner's confirmation (see "Model choice: propose, then confirm"). If a provider has hit a usage limit, stop dispatching to it and tell the owner.
 
 ## Threads vs agents
 
@@ -47,14 +49,21 @@ Agent rules:
 - Give a reviewer the diff (`git diff origin/main...HEAD` or `gh pr diff N`) and the WP goal, not the author's reasoning or conclusions, so the read is independent.
 - Ask for findings only: `file:line`, problem, fix. No file dumps; agent output lands in the parent's context.
 
-## Model choice: ask the owner (owner, 2026-12-14)
+## Model choice: propose, then confirm (owner, 2026-12-23)
 
-Models are the owner's choice, not automatic routing. Before dispatching work for a phase or batch, ask the owner with AskUserQuestion which model to use for each role the phase needs. Each answer is one of three kinds:
+You decide which model fits each role, then the owner confirms. Before dispatching work for a phase or batch:
+1. Pick a model for each role the phase needs. Start from the owner's last confirmed choices for this project, or the defaults in the table below. Adjust for the work, using the evidence here and the `model-router` skill.
+2. Show the whole line-up in one AskUserQuestion, with a short reason for each pick and your line-up as the recommended option. Don't ask an open "which model?" question per role.
+3. Dispatch once the owner confirms or changes it. One confirmation covers the phase; ask again only when you want to change a model.
+
+This section decides model choice for orchestrated work. Other skills and docs that name a model give a default.
+
+Each pick is one of three kinds:
 - **Claude:** name the model (Haiku, Sonnet or Opus).
 - **Codex:** name the model (Sol is the default Codex model; Terra is the fallback).
 - **Round robin:** alternate Claude and Codex in the order the owner names, one dispatch at a time (for example worker 1 Haiku, worker 2 Sol, worker 3 Haiku). For the coordinator, round robin alternates per handoff.
 
-Roles to ask about, when the phase uses them:
+Roles to cover, when the phase uses them:
 1. Coordinator
 2. Code workers
 3. Standard reviews (self-review and final)
@@ -64,20 +73,20 @@ Roles to ask about, when the phase uses them:
 
 Prod verification and codebase lookups use Haiku unless the owner says otherwise.
 
-Rules that hold whatever the owner picks:
-- Record the answers in the tracker row of each WP ("models: workers Haiku, standard reviews round robin"). A new coordinator gets them in its brief.
-- Never switch model silently. If a provider hits a usage limit, stop dispatching to it, tell the owner, and ask which model to use next. A thread whose model changes is renamed to the model that actually runs ("No silent model swaps").
-- Opus is never a coordinator. Opus on a standard review only if the owner picks it. In the week of Dec 7, Opus reviews of small diffs found almost nothing (11 of 27 sampled found nothing), so say that when asking.
+Rules that hold whatever is confirmed:
+- Record the confirmed models in the tracker row of each WP ("models: workers Haiku, standard reviews round robin"). A new coordinator gets them in its brief.
+- Never switch model silently. If a provider hits a usage limit, stop dispatching to it, tell the owner, and propose a replacement to confirm. A thread whose model changes is renamed to the model that actually runs ("No silent model swaps").
+- Opus is never a coordinator. Don't propose Opus for standard reviews: in the week of Dec 7, Opus reviews of small diffs found almost nothing (11 of 27 sampled found nothing). Use it there only if the owner picks it.
 - Astra is excluded unless the owner names it (see below).
 - Codex threads use `instanceId:"codex"` and `options:[{id:"reasoningEffort",value:"high"}]`.
 
-| Role | Ask the owner for | Defaults if the owner has not answered |
+| Role | Options | Default to propose |
 |---|---|---|
-| Coordinator | Claude or Codex model, or round robin per handoff | Sonnet 5.5 |
+| Coordinator | Claude or Codex model, or round robin per handoff | Current Sonnet |
 | Code worker | Claude or Codex model, or round robin | Haiku 5.5 |
-| Plan review before a large phase (schema, auth, state machine) | Claude or Codex model | Opus 5.5 |
-| Standard review (self-review and final) | Claude or Codex model, or round robin | Sonnet 5.5 |
-| Crucial review (final review on money, auth, other people's data) | Claude or Codex model, or round robin | Opus 5.5 |
+| Plan review before a large phase (schema, auth, state machine) | Claude or Codex model | Current Opus |
+| Standard review (self-review and final) | Claude or Codex model, or round robin | Current Sonnet |
+| Crucial review (final review on money, auth, other people's data) | Claude or Codex model, or round robin | Current Opus |
 | Security second review | Codex or Claude model | Sol (high) |
 | Art and mockups | Codex model (image generation needs Codex) | Sol (high) |
 | Prod bug investigation | Claude model, escalating Haiku, then Sonnet, then Opus | Haiku |
@@ -85,7 +94,7 @@ Rules that hold whatever the owner picks:
 
 Astra and Fable are excluded (owner, 2026-12-10, see `model-router`): they use up plan usage too fast. Use them only when the owner names them. In the week of Dec 7, both Astra reviews failed on usage limits within 8 seconds.
 
-Evidence for the questions, from the week of Dec 7: Sol reviews found 2.0 real bugs per review (8 sampled, mostly bidding and settlement code), Opus 0.9 (27 sampled, 11 found nothing), Sonnet 0.8 (5 sampled). Sol costs about a fifth of Opus per item.
+Evidence for the picks, from the week of Dec 7: Sol reviews found 2.0 real bugs per review (8 sampled, mostly bidding and settlement code), Opus 0.9 (27 sampled, 11 found nothing), Sonnet 0.8 (5 sampled). Sol costs about a fifth of Opus per item.
 
 ### Review tiers (owner, 2026-12-09)
 
@@ -195,7 +204,7 @@ Send one brief, not a conversation. Haiku briefs carry the full plan (see "Brief
 - the WP goal and issue (`Closes #N`), scope limits, and "ask all questions upfront in ONE message `QUESTIONS <name>:` with recommendations first";
 - rules: own worktree (already set up by the project's worktree script: don't reinstall unless `node_modules` is missing), merge `origin/main` first, changelog/version rules from AGENTS.md, open PR, never write to prod, preview deploys only after a lock handshake;
 - **run the full gate once.** During work, run only targeted checks (one test file, typecheck, lint). Run the full gate (`bun run check` here) once, in the background, after the last code change, then commit and push. Don't rerun it unless code changed. Where the pre-push hook caches a passing tree (Ticket Lynx `local-ci.sh`), the push then skips it. If a push outlasts the tool timeout, push with `run_in_background`;
-- self-review before opening the PR: a read-only `Agent` on `git diff origin/main...HEAD` with the WP goal, on **Sonnet for a standard WP and Opus for a crucial one** (see "Review tiers"); fix real findings. For UI changes, start the dev server on a port unique to this worktree and run a Sonnet `Agent` UI review at phone and tablet widths, portrait and landscape; if the change touches a shared layout or shell, the UI review covers every route that uses it;
+- self-review before opening the PR: a read-only `Agent` on `git diff origin/main...HEAD` with the WP goal, on the review model confirmed for its tier (default **Sonnet for a standard WP, Opus for a crucial one**; see "Review tiers"); fix real findings. For UI changes, start the dev server on a port unique to this worktree and run a Sonnet `Agent` UI review at phone and tablet widths, portrait and landscape; if the change touches a shared layout or shell, the UI review covers every route that uses it;
 - don't watch the PR: no `watch_pull_request`, no waiting on Vercel, CodeRabbit or other bot checks. Report DONE once the PR is open and your local gate has passed;
 - the exact end report: `DONE <name>: PR <url>, SHA, checks, review findings fixed/declined, owed ops, open questions`, then stop;
 - HOW to report: send every QUESTIONS / PREVIEW LOCK REQUEST / DONE message with `t3_thread_send` to the coordinator's thread id (state the id in the brief, mode `auto`) and include the worker's own thread id. A final chat message is not enough. When a thread completes without a report, check `gh pr list` and its status anyway.
@@ -208,7 +217,7 @@ Adopted user threads get the same brief. Say the coordinator now manages and mer
 - `queue` is delivered only after the current work finishes. Do not queue an urgent answer.
 - `auto` starts an idle thread, steers a running one.
 - Never poll with sleep. Read a thread only when it reports or looks stuck. A `failed` status with a 429 or "usage limit" means quota: wait, then resend the brief once; do not spawn replacements.
-- **No silent model swaps.** If a worker's model hits its limit and you continue on another model, say so in the tracker row, rename the thread so the title matches the model that is running, and tell the user. In Dec 2026, two threads titled "(Sol)" finished on Haiku with no record of the switch.
+- **No silent model swaps.** If a worker's model hits its limit and you continue on another model, say so in the tracker row, rename the thread so the title matches the model that is running, and tell the user.
 
 ## Shared preview lock
 
@@ -219,10 +228,10 @@ One shared preview environment. Worker asks `PREVIEW LOCK REQUEST <wp>`; grant w
 For each PR, when the worker reports DONE:
 1. `gh pr view N --json mergeStateStatus,files` and `gh pr diff N`. If DIRTY from CHANGELOG/STATUS conflicts, tell the worker to merge `origin/main` keeping both sides.
 2. **Review by tier.** Standard WP: read the diff yourself; the worker's Sonnet self-review is enough. Crucial WP: run the final review, on the model the owner chose, on `gh pr diff N` plus the WP goal (and the second review if it is security-sensitive). Send real findings back to the same worker thread.
-3. **Merge without watching.** Once the review is clean, start the merge script in the background and end the turn:
+3. **Merge without watching.** You have standing permission to merge (owner, 2026-12-23): don't ask per PR. Merge only when the review for its tier is clean and the required checks pass. Once the review is clean, start the merge script in the background and end the turn:
    `bash ~/.claude/skills/thread-orchestrator/scripts/merge-when-ready.sh N --checks "<required checks from AGENTS.md>" [--method squash] [--admin]`
-   (Bash tool, `run_in_background:true`, cwd = the repo checkout; then call `t3_background_wait` with its task id). It waits only for the REQUIRED checks on the head commit, ignores bot comments, Vercel previews and other non-required checks, then merges and deletes the branch. You are re-invoked once, when it exits: 0 merged; 1 a required check failed (send the failure to the worker); 2 conflict (worker merges `origin/main`); 4 timeout. Required checks today: Ticket Lynx `local-check`; Shortlisted `check`; AgriBid `Lint,Type check,Test,Build` with `--admin`, because a code-owner review is required. GitHub's own auto-merge is unavailable on the private repos (free plan, no branch protection), so this script stands in for it.
-   Never `watch_pull_request` a PR you are about to merge yourself: it wakes you on every bot comment. In Dec 2026 about a third of the AgriBid coordinator's runs were "routine Vercel preview comment, nothing to act on".
+   (Bash tool, `run_in_background:true`, cwd = the repo checkout; then call `t3_background_wait` with its task id). It waits only for the REQUIRED checks on the head commit, ignores bot comments, Vercel previews and other non-required checks, then merges and deletes the branch. You are re-invoked once, when it exits: 0 merged; 1 a required check failed (send the failure to the worker); 2 conflict (worker merges `origin/main`); 4 timeout. Required checks today: Ticket Lynx `local-check`; Shortlisted `check`; AgriBid `Lint,Type check,Test,Build` with `--admin`, because a code-owner review is required and the agent shares the owner's GitHub account. `--admin` is covered by the standing permission for AgriBid only; ask before using it in another repo. GitHub's own auto-merge is unavailable on the private repos (free plan, no branch protection), so this script stands in for it.
+   Never `watch_pull_request` a PR you are about to merge yourself: it wakes you on every bot comment.
 4. A "worktree remove failed" message after merge is harmless; the script confirms MERGED.
 5. Merges to `main` may auto-deploy. Wait for the deploy by polling its status in an until-loop (not sleep), then run owed ops with the documented env file.
 6. Verify on prod with a read-only Haiku `Agent`. Anything needing a login or admin role: tell the user what to check. A prod bug found here becomes its own investigation thread, not an agent.

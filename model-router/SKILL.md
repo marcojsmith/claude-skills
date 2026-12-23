@@ -63,6 +63,8 @@ What the numbers say:
 
 ## Routing rules
 
+The result is a proposal. For orchestrated work, put it to the user for confirmation as part of the line-up in `thread-orchestrator` ("Model choice: propose, then confirm"), reviewers included. What the user confirms there overrides the rules below.
+
 1. Classify the task.
    - Tier 1, lookup or small change: under about 50 lines, one file, clear spec.
    - Tier 2, routine coding: a feature or bug fix with a clear repro, a few files, tests.

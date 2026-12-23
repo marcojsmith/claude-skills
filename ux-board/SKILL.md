@@ -33,7 +33,7 @@ Member threads live for **one session**. A new review gets new member threads, b
 
 ## Support staff: Haiku agents do the grunt work
 
-Opus and Astra are the **brains** of the board: they judge, debate and rule. They do not take screenshots, browse, search code or copy notes from one file to another. That work goes to **Haiku staff agents**, started by the chair inside the chair thread with the native `Agent` tool (`model:"haiku"`, `run_in_background:false`). Start independent staff agents in parallel in one message.
+The chair and the three members are the **brains** of the board: they judge, debate and rule. They do not take screenshots, browse, search code or copy notes from one file to another. That work goes to **Haiku staff agents**, started by the chair inside the chair thread with the native `Agent` tool (`model:"haiku"`, `run_in_background:false`). Start independent staff agents in parallel in one message.
 
 | Staff job | When | Output |
 |---|---|---|

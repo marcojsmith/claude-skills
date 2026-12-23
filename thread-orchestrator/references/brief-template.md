@@ -42,7 +42,7 @@ state machines, validators/mutations, shared helpers, other people's data).
 - Don't watch the PR or wait on bot checks; don't merge.
 
 ## Self-review
-- Read-only Agent on `git diff origin/main...HEAD` with this goal: Sonnet (standard) or Opus (crucial).
+- Read-only Agent on `git diff origin/main...HEAD` with this goal, on <the confirmed review model; default Sonnet for standard, Opus for crucial>.
 - UI change: Sonnet UI review at phone and tablet widths, portrait and landscape; every route using a changed shared layout.
 
 ## Done when

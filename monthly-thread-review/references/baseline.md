@@ -1,51 +1,59 @@
-# Baseline: 2026-12-07 to 2026-12-13 (weekly review 2)
+# Baseline: 2026-12-21 to 2026-12-27 (weekly review 3)
 
-Scope: 195 threads (75 top-level, 120 subagents) across AgriBid, Shortlisted, Ticket Lynx, Xiaomi2.0 (new 12-12), scratch.
-Previous: 2026-12-01..09, 299 threads, ~107k weighted units, Opus 42% of items.
+Scope: ~103 top-level threads (98 AgriBid, 1 Bluffmap, 2 scratch, 2 ticket-lynx) + est. 110+ subagents (enumeration partial).
+Gap: no review for 12-14..20 (the 12-21 scheduled run created no thread). Previous baseline: 12-07..13, ~39k units.
+Report: scratch/2026-12-28-scheduled-weekly-run-load-the-f12c0b67/thread-review-2026-w52.html (local; Artifact unavailable).
 
-## Numbers (new work: threads created in period + growth of carried-over coordinators)
-Weights: Haiku 1, Sonnet 3, Sol 3, Terra 3, Opus 5, Astra 10.
-| Model | New threads | Items | Weighted |
+## Numbers
+Weights: Haiku 1, Sonnet 3, Sol 3, Terra 3, Opus 5.
+| Model | Threads | Items | Weighted |
 |---|---|---|---|
-| Haiku | 72 | 9,940 | 9.9k |
-| Sol | 21 + fe3b | ~4,230 | 12.7k |
-| Opus | 55 (48 reviews) | 2,640 | 13.2k |
-| Terra | 2 | 618 | 1.9k |
-| Sonnet | 13 | 489 | 1.5k |
-| Astra | 2 (both failed) | 8 | 0.1k |
-Total ~39k units; Opus 15% of items, Haiku 55%.
+| Sonnet 5.6 top-level | 89 | 12,514 | 37.5k |
+| Opus 5.6 top-level | 10 | 2,373 | 11.9k |
+| Opus subagents (est.) | ~83 | ~1,900 | ~9.5k |
+| Sol 6.2 | 3 | 2,967 | 8.9k |
+| Terra subagents (est.) | ~24 | ~2,400 | ~7.2k |
+Total ~75k units, ~22k items. Opus ~29% of units. Haiku ~0 (was 55% of items).
 
-- Coordinators: AgriBid `fe3b` 4,860 items / 455 runs (was 3,503 / 408), now on Sol. Xiaomi `bd05` 1,251 items in 21 h on Sol. Shortlisted `331e` 1,973 (Opus).
-- Reviews: 71 (Opus 48, Sol 13, Sonnet 6, Astra 2). Real bugs/cost unit: Sol 0.67, Sonnet 0.27, Opus 0.19. 11 of 27 sampled Opus reviews found nothing.
-- Later re-check rounds found real bugs in 5 of 7 multi-round chains.
-- Failed: 5 (3 usage limit, 1 connection, 1 stale worktree failure from 11-29).
-- Waiting posts: ~18 "still waiting" from fe3b in 54 min on 12-11.
-- Title/model mismatches: 5.
-- TL perf review last status failed (5-hour limit); mutation run 100% twice, no action.
+- ~108 PRs linked by coordinators. Workers Sonnet 5.6, 15-60 min, mostly 1-3 review rounds.
+- Coordinators: Sol 10x b62f 1,938 items / 249 runs (no handoff); perf coord 2 03cd 693 (Opus, titled Sonnet); platform coord 2 629e 634. Handed off: 1413 at 473, f90d at 540, 2b34 at ~540.
+- Reviews: 40/40 sampled on Opus. Opus 5.6 11 real bugs / 33 = 0.067 per cost unit (was 0.19). 1 "nothing found"; 86% of findings nits/docs/tests.
+- Opus passes per PR: 638 6, 639 6+, 636 4, 640 4, 644 3+.
+- Failures: 0 failed; 1 interrupted (429); 2 Opus subagents stuck "starting" 12h+ under b62f (open at review time). 429s hit >= 6 threads.
+- Version/ADR/changelog collisions: >= 5 pairs (0.91.33, ADR 0066, ADR 0045, 0.82.1, changelog #520/#568).
+- Scheduled: mutation every 14 d (done); TL perf Thu, duplicate run 12-23 (Sol + Sonnet); AgriBid weekly unlinked issue ran on Opus.
 
-## Status of 2026-12-09 changes
-1. Coordinators Sonnet + fresh per phase: NOT followed (0 Sonnet coordinators).
-2. merge-when-ready.sh: better (first real merge), polling persists.
-3. Review tiers: NOT followed (Opus on small diffs).
-4. No routine Codex: NOT followed; owner asked for Codex because Claude quota low.
-5. Worktree setup: fixed. 6. TL check cache: in progress (PR #685).
-7. Brief template: no visible effect. 8. UX board Haiku seats: fixed. 9. Unlinked-issue weekly: fixed.
+## Status of 2026-12-14 proposals
+1. Quota-aware routing: applied 12-14, replaced by owner-confirmed line-ups (12-14, 12-23).
+2. Small-diff reviews off Opus: NOT followed (owner chose Opus reviews).
+3. Coordinator handoff 600: partial (3 handed off, 3 exceeded).
+4. End turn while waiting: same (~40% status-only messages in b62f).
+5. Retry-once-then-close: not done (stuck "starting" subagents).
+6. Brief template: no visible effect (env status, autosave, copy gaps).
+7. Rename on fallback: not done (03cd, 65b1).
+8. tv-verify: done. 9. Mutation 2-weekly + TL perf slot: done.
 
-## Proposed 2026-12-14 (awaiting owner approval)
-1. Quota-aware routing table in thread-orchestrator + model-router (Sol fallback when Claude headroom < ~40%).
-2. Small-diff reviews to Sonnet/Sol; Astra only security.
-3. Hard coordinator handoff at phase end or 600 items; retire fe3b.
-4. Coordinators end turn while waiting; no status-only posts.
-5. Retry-once-then-close for failed delegates.
-6. Brief template: invariants + test matrix for money code; facts checked by dry run; docs before review; report-back as last step.
-7. Rename thread on model fallback.
-8. tv-verify skill (Xiaomi); CI guards for MCPB version and Shortlisted paid re-runs.
-9. Mutation testing every two weeks; move TL perf review slot.
+## Proposed 2026-12-28 (awaiting owner approval)
+1. Review tiers: Opus first review only for bidding/money/auth/migrations; rechecks and docs to Sonnet/Terra; cap 2 rounds.
+2. Handoff launch passes the model explicitly; verify the launched model.
+3. Scheduled tasks default to Sonnet; drop duplicate TL perf run.
+4. AgriBid version/ADR allocation at merge, changelog fragments, CI check.
+5. Watchdog: fail "starting" > 10 min, relaunch once on another model; 429 backoff.
+6. Machine lock for heavy audits/load tests.
+7. Keep worktrees until their PR settles.
+8. wp-brief: backend status, autosave semantics, copy decisions, fetch origin/main.
+9. Real-backend harness as a project script for query/index changes.
+10. AgriBid docs/standing-decisions.md (routing aliases, merge, prod read-only, test users).
+11. Daily Haiku decision digest across coordinators.
+12. Worktree bootstrap script (deps, .gitattributes, backup); fix flaky #514.
+Owner decisions: --admin merge only after green review; fix the weekly review schedule (fresh session); archive Shortlisted 331e.
 
 ## Open findings to re-check
-- Owner repeating rules (routing, report-back, client names in prompts).
-- Silent model swaps.
-- Recurring bug classes: paid AI calls (Shortlisted #45), MCPB version (TL #672-679), sale-boundary bidding bugs (AgriBid #478).
-- Spec gaps causing rework.
-- Worker product decisions without asking.
-- Coordinator doing worker work (worse: fe3b, Xiaomi, Maconomy, Shortlisted chair).
+- Opus review volume and round count per PR.
+- Coordinators over 600 items; status-only waiting posts.
+- Title/model mismatches on handoff launches.
+- Sale-boundary bidding bugs (635, 636, 638, 642, 643, #520, #580).
+- Spec gaps (env status, autosave, copy) causing rework.
+- Owner repeating routing/merge rules across threads.
+- Coordinator doing worker work (prod checks, secrets, deps).
+- Version/changelog collisions.

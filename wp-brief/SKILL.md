@@ -36,6 +36,13 @@ List every choice the worker could face. Sort each one:
 - **Already decided elsewhere** (ADR, locked mockup, earlier owner message): cite it under "Decisions already made".
 - **Product or UX choices** (what a user sees, pays or is told, timing, notifications, data retention): if unanswered, ask the owner now in ONE message with your recommendation first. If the owner isn't available, put it under "Decisions you must NOT make" so the worker asks rather than guesses.
 
+Always settle these three explicitly; in the week of 21 Dec 2026 each caused rework when the brief left them open:
+- **Backend status:** for every backend function, env var, index or migration the WP relies on, say whether it already exists on `origin/main`, is deployed to the dev and prod backends, or must be added by this WP. Name the env vars and where they are set (not their values).
+- **Autosave and save semantics:** for any form or editor, say when data is saved (on change, debounced, on blur, on explicit save), what happens on navigation away, on validation errors and on a concurrent edit.
+- **Copy:** give the exact user-facing text (labels, empty states, errors, toasts), or list it under "must NOT make".
+
+Read the project's `docs/standing-decisions.md` and cite the rules that apply.
+
 ## 4. Write the brief
 
 Fill every section of the template. Steps are numbered, one change each, with exact file paths, function names and signatures, validators, copy text and tokens. Paste the current code the worker would otherwise search for. Include real sample data for any parser or report. Paste the project's standing checklist for the area (recurring bug classes from AGENTS.md or LESSONS).
@@ -43,12 +50,15 @@ Fill every section of the template. Steps are numbered, one change each, with ex
 ## 5. Verify the brief (you, before handing it over)
 
 Run these checks and fix the brief until all pass:
+- [ ] `git fetch origin main` first, so every check below runs against the current main, not a stale local ref.
 - [ ] Every path in the brief exists on `origin/main`: `git cat-file -e origin/main:<path>` for each.
+- [ ] Backend status, save semantics and copy are filled in (or listed under "must NOT make").
 - [ ] Every cited doc item, ADR, section, issue and mockup exists and says what the brief claims (open each one; numbered items: count them).
 - [ ] Every function, component and helper named for reuse exists: `git grep -n "<name>" origin/main`.
 - [ ] Every product choice is in "already made" or "must NOT make".
 - [ ] The test command runs (`<cmd> --help` or a dry run if cheap).
-- [ ] Tier set; review agent named to match the models the owner confirmed for the phase (default: Sonnet for standard, Opus for crucial).
+- [ ] Tier set; review agent named to match the models the owner confirmed for the phase (default: Sonnet for standard and most crucial work; Opus only for bidding and sale timing, money, auth, and schema or data migrations).
+- [ ] Heavy local jobs (load tests, audits, e2e suites) wrapped in the machine lock (`thread-orchestrator/scripts/machine-lock.sh`).
 - [ ] Coordinator thread id and the DONE format are filled in.
 
 Report to the caller: the brief path, the tier, the decisions you made, and any owner questions still open.

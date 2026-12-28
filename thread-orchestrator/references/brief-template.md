@@ -22,6 +22,11 @@ state machines, validators/mutations, shared helpers, other people's data).
 - <path or doc §/item> — <why>
 - Project standing checklist: <AGENTS.md § / LESSONS entries for this area>
 
+## Backend status, save semantics and copy
+- Backend: <each function / env var / index / migration it needs: on origin/main? deployed to dev and prod? or added by this WP>
+- Save semantics: <when data saves; navigation away; validation errors; concurrent edits> (or "no form/editor")
+- Copy: <exact user-facing text> (or listed under "must NOT make")
+
 ## Context you'd otherwise search for
 - Current code: <snippet or file:line range>
 - Types / schema / validators to reuse: <names + paths>
@@ -41,8 +46,13 @@ state machines, validators/mutations, shared helpers, other people's data).
 - Don't touch: <files/areas>
 - Don't watch the PR or wait on bot checks; don't merge.
 
+- Version, ADR and changelog: follow AGENTS.md (number allocation at merge, changelog fragments); never pick the next number by hand.
+- Heavy local jobs (load test, audit, e2e suite): run them under `bash ~/.claude/skills/thread-orchestrator/scripts/machine-lock.sh run --label "<wp>" -- <cmd>`.
+- Keep your worktree until the PR is merged or closed.
+
 ## Self-review
-- Read-only Agent on `git diff origin/main...HEAD` with this goal, on <the confirmed review model; default Sonnet for standard, Opus for crucial>.
+- Read-only Agent on `git diff origin/main...HEAD` with this goal, on <the confirmed review model; default Sonnet; Opus only for bidding/sale timing, money, auth, schema or data migrations>. One recheck at most, on Sonnet, limited to the fix commits.
+- If the review agent is still "starting" after 10 minutes, cancel it and run it once on another model.
 - UI change: Sonnet UI review at phone and tablet widths, portrait and landscape; every route using a changed shared layout.
 
 ## Done when

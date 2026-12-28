@@ -19,6 +19,8 @@ Order the queue: small self-contained fixes first, then bigger work; backend/sch
 **Keep the coordinator lean.** Coordinator threads are the largest single cost, because every wakeup reloads the whole history. So:
 - The coordinator's model is confirmed by the owner for the phase (see "Model choice: propose, then confirm"). Default to the current Sonnet. Never Opus as coordinator. Opus work (plan reviews, crucial-diff reviews) runs as an `Agent` inside it.
 - **One coordinator per phase, hard limit 600 items.** After each merge, check your own size (`t3_thread_read` on your own thread id, `limit:1`, read `itemCount`). When a phase or milestone is merged, or `itemCount` is over 600, hand off in that same turn: update the tracker, launch a fresh coordinator with a short brief (goal, tracker path, open PRs, owed ops, standing decisions, the confirmed models), then settle the old thread with `t3_thread_organize`. `/compact` is not a handoff. A fresh coordinator also loads the current version of this skill.
+- **Handoff launches name the model.** Always pass `modelSelection` to `t3_thread_launch` with the confirmed coordinator model; without it the new thread takes the project default. Right after launching, `t3_thread_read` the new thread (`limit:1`) and check `model`. If it is wrong, cancel it and relaunch. In Dec 2026 "Performance coordinator 2 (Sonnet)" ran 693 items on Opus because its handoff launch named no model.
+- **Owner rules live in one file.** Read the project's `docs/standing-decisions.md` (routing aliases, merge rules, prod access, test users) and put it in every coordinator brief. When the owner states a new standing rule, add it there in the next tracker PR instead of repeating it per thread.
 - Don't wake on noise: never `watch_pull_request` from the coordinator (it wakes on every bot comment). Merge with the background script in "Review and merge"; workers report with `t3_thread_send`.
 - **End the turn while waiting.** After dispatching a worker or reviewer, or starting the merge script, end the turn. Never post status-only messages ("head is unchanged", "still waiting").
 - **Delegate, don't do.** The coordinator does not edit code, docs, mockups or devices itself, even "small" changes: send them to the worker that owns the PR, or to a Haiku docs/device worker. The exceptions are the tracker and running the merge script and owed prod ops.
@@ -96,10 +98,12 @@ Astra and Fable are excluded (owner, 2026-12-10, see `model-router`): they use u
 
 Evidence for the picks, from the week of Dec 7: Sol reviews found 2.0 real bugs per review (8 sampled, mostly bidding and settlement code), Opus 0.9 (27 sampled, 11 found nothing), Sonnet 0.8 (5 sampled). Sol costs about a fifth of Opus per item.
 
-### Review tiers (owner, 2026-12-09)
+### Review tiers (owner, 2026-12-09; Opus scope narrowed 2026-12-28)
 
 Every WP is tagged **standard** or **crucial** when it is written.
 - **Crucial:** auth or client scope, schema or migrations, money (payments, payouts, paid AI calls, quotas), save/merge logic, state machines, validators and mutations, shared helpers used across features, anything touching other people's data. Review: self-review in the worker, then a final review from the coordinator, on the models the owner chose. Security-sensitive ones also get the second review.
+- **Opus first reviews only for the riskiest crucial areas (owner, 2026-12-28):** bidding and sale timing, money, auth and access scope, schema or data migrations. Other crucial diffs (state machines, validators, shared helpers) get a Sonnet or Sol review.
+- **Rechecks are cheap and capped.** A recheck after fixes reviews only the fix commits (`git diff <reviewed-sha>..HEAD`), on Sonnet or Terra, never a fresh full Opus pass. At most **2 review rounds per PR** (first review plus one recheck). If real findings remain after that, the coordinator reads the remaining diff itself and decides, or asks the owner. In the week of 21 Dec, all 40 sampled reviews ran on Opus, PRs 638 and 639 each got 6 Opus passes, and Opus found 0.067 real bugs per cost unit, against 0.19 the week before.
 - **Standard:** everything else, for example copy, layout and styling, a single-page UI change, tests only, docs, mechanical refactors with no behaviour change, tooling. Review: Sonnet (or Sol) self-review in the worker, plus the UI review for UI; the coordinator reads the diff itself. Opus only if the owner picks it. In the week of Dec 7, about 12 small Ticket Lynx diffs still got Opus reviews.
 - Not sure? It is crucial. A standard WP whose diff turns out to touch a crucial area is re-tagged crucial before merge.
 - Why: in Dec 2026, ten Opus self-reviews on small Haiku PRs (Maconomy P1b to P2b) found almost nothing ("no defects", nits), while Opus plan and crucial-diff reviews caught real blockers.
@@ -204,7 +208,7 @@ Send one brief, not a conversation. Haiku briefs carry the full plan (see "Brief
 - the WP goal and issue (`Closes #N`), scope limits, and "ask all questions upfront in ONE message `QUESTIONS <name>:` with recommendations first";
 - rules: own worktree (already set up by the project's worktree script: don't reinstall unless `node_modules` is missing), merge `origin/main` first, changelog/version rules from AGENTS.md, open PR, never write to prod, preview deploys only after a lock handshake;
 - **run the full gate once.** During work, run only targeted checks (one test file, typecheck, lint). Run the full gate (`bun run check` here) once, in the background, after the last code change, then commit and push. Don't rerun it unless code changed. Where the pre-push hook caches a passing tree (Ticket Lynx `local-ci.sh`), the push then skips it. If a push outlasts the tool timeout, push with `run_in_background`;
-- self-review before opening the PR: a read-only `Agent` on `git diff origin/main...HEAD` with the WP goal, on the review model confirmed for its tier (default **Sonnet for a standard WP, Opus for a crucial one**; see "Review tiers"); fix real findings. For UI changes, start the dev server on a port unique to this worktree and run a Sonnet `Agent` UI review at phone and tablet widths, portrait and landscape; if the change touches a shared layout or shell, the UI review covers every route that uses it;
+- self-review before opening the PR: a read-only `Agent` on `git diff origin/main...HEAD` with the WP goal, on the review model confirmed for its tier (default **Sonnet; Opus only for bidding and sale timing, money, auth, and schema or data migrations**; see "Review tiers"); fix real findings; at most one recheck, on Sonnet, of the fix commits only. For UI changes, start the dev server on a port unique to this worktree and run a Sonnet `Agent` UI review at phone and tablet widths, portrait and landscape; if the change touches a shared layout or shell, the UI review covers every route that uses it;
 - don't watch the PR: no `watch_pull_request`, no waiting on Vercel, CodeRabbit or other bot checks. Report DONE once the PR is open and your local gate has passed;
 - the exact end report: `DONE <name>: PR <url>, SHA, checks, review findings fixed/declined, owed ops, open questions`, then stop;
 - HOW to report: send every QUESTIONS / PREVIEW LOCK REQUEST / DONE message with `t3_thread_send` to the coordinator's thread id (state the id in the brief, mode `auto`) and include the worker's own thread id. A final chat message is not enough. When a thread completes without a report, check `gh pr list` and its status anyway.
@@ -216,12 +220,19 @@ Adopted user threads get the same brief. Say the coordinator now manages and mer
 - `steer` when the message is time-sensitive (answers, lock grants, review fixes): it lands mid-turn.
 - `queue` is delivered only after the current work finishes. Do not queue an urgent answer.
 - `auto` starts an idle thread, steers a running one.
-- Never poll with sleep. Read a thread only when it reports or looks stuck. A `failed` status with a 429 or "usage limit" means quota: wait, then resend the brief once; do not spawn replacements.
+- Never poll with sleep. Read a thread only when it reports or looks stuck. A `failed` status with a 429 or "usage limit" means quota: wait 15 minutes (60 if it fails again), then resend the brief once; do not spawn replacements.
+- **Stuck-start watchdog.** When you dispatch a subagent, reviewer or worker, note the time. If it is still `starting` 10 minutes later (`startedAt` is null), `task_cancel` it and relaunch it once on another model (Opus 5.6 to Opus 5.5, Sonnet to Sol, and so on), with the model in the title. If the relaunch also stalls, stop and tell the owner; don't loop. In Dec 2026 two Opus reviews sat in `starting` for over 12 hours and held PRs #639 and #644.
 - **No silent model swaps.** If a worker's model hits its limit and you continue on another model, say so in the tracker row, rename the thread so the title matches the model that is running, and tell the user.
 
 ## Shared preview lock
 
 One shared preview environment. Worker asks `PREVIEW LOCK REQUEST <wp>`; grant with `GRANTED` only if nobody else holds it; they reply `PREVIEW LOCK RELEASED <wp>` and state if a reset is needed. With one thread at a time this is rarely contested.
+
+## Shared machine lock
+
+All threads run on one PC. Heavy local jobs (load tests, Lighthouse or mobile audits, e2e suites, measurement builds) take the machine lock so they don't starve other worktrees' test runs:
+`bash ~/.claude/skills/thread-orchestrator/scripts/machine-lock.sh run --label "<wp>: <job>" -- <command>`
+It waits up to an hour for the lock (exit 75 if still held; report that instead of retrying), and treats a lock older than 3 hours as stale. `machine-lock.sh status` shows the holder. Put this line in every brief whose WP runs such a job. In Dec 2026 one mobile audit held up the dark-mode work for about 6 hours.
 
 ## Review and merge
 
@@ -230,9 +241,9 @@ For each PR, when the worker reports DONE:
 2. **Review by tier.** Standard WP: read the diff yourself; the worker's Sonnet self-review is enough. Crucial WP: run the final review, on the model the owner chose, on `gh pr diff N` plus the WP goal (and the second review if it is security-sensitive). Send real findings back to the same worker thread.
 3. **Merge without watching.** You have standing permission to merge (owner, 2026-12-23): don't ask per PR. Merge only when the review for its tier is clean and the required checks pass. Once the review is clean, start the merge script in the background and end the turn:
    `bash ~/.claude/skills/thread-orchestrator/scripts/merge-when-ready.sh N --checks "<required checks from AGENTS.md>" [--method squash] [--admin]`
-   (Bash tool, `run_in_background:true`, cwd = the repo checkout; then call `t3_background_wait` with its task id). It waits only for the REQUIRED checks on the head commit, ignores bot comments, Vercel previews and other non-required checks, then merges and deletes the branch. You are re-invoked once, when it exits: 0 merged; 1 a required check failed (send the failure to the worker); 2 conflict (worker merges `origin/main`); 4 timeout. Required checks today: Ticket Lynx `local-check`; Shortlisted `check`; AgriBid `Lint,Type check,Test,Build` with `--admin`, because a code-owner review is required and the agent shares the owner's GitHub account. `--admin` is covered by the standing permission for AgriBid only; ask before using it in another repo. GitHub's own auto-merge is unavailable on the private repos (free plan, no branch protection), so this script stands in for it.
+   (Bash tool, `run_in_background:true`, cwd = the repo checkout; then call `t3_background_wait` with its task id). It waits only for the REQUIRED checks on the head commit, ignores bot comments, Vercel previews and other non-required checks, then merges and deletes the branch. You are re-invoked once, when it exits: 0 merged; 1 a required check failed (send the failure to the worker); 2 conflict (worker merges `origin/main`); 4 timeout. Required checks today: Ticket Lynx `local-check`; Shortlisted `check`; AgriBid `Lint,Type check,Test,Build` with `--admin`, because a code-owner review is required and the agent shares the owner's GitHub account. `--admin` is covered by the standing permission for AgriBid only, and only once the review for the PR's tier has passed and the required checks are green; it never replaces a review (in Dec 2026 #601 and #620 were merged with `--admin` without the approving review). Ask before using it in another repo. GitHub's own auto-merge is unavailable on the private repos (free plan, no branch protection), so this script stands in for it.
    Never `watch_pull_request` a PR you are about to merge yourself: it wakes you on every bot comment.
-4. A "worktree remove failed" message after merge is harmless; the script confirms MERGED.
+4. A "worktree remove failed" message after merge is harmless; the script confirms MERGED. **Keep a worker's worktree until its PR is merged or closed.** Never remove it, or settle its thread, while the PR is open: the PR tools and review-fix rounds need the checkout.
 5. Merges to `main` may auto-deploy. Wait for the deploy by polling its status in an until-loop (not sleep), then run owed ops with the documented env file.
 6. Verify on prod with a read-only Haiku `Agent`. Anything needing a login or admin role: tell the user what to check. A prod bug found here becomes its own investigation thread, not an agent.
 7. Close issues if not auto-closed; record in the tracker.
@@ -245,7 +256,7 @@ For each PR, when the worker reports DONE:
 
 ## Reporting to the user
 
-After each merge: what merged, what is unverified, what the next thread is. Keep it short. Surface only real owner decisions, with a recommendation. Track follow-up issues (flaky tests, found bugs) and file them rather than expanding a WP.
+After each merge: what merged, what is unverified, what the next thread is. Keep it short. Surface only real owner decisions, with a recommendation. Start each owner question with `DECISION:` on its own line, so the daily decision digest (a scheduled Haiku run at 07:00 in AgriBid) can collect open questions from every coordinator into one message. Track follow-up issues (flaky tests, found bugs) and file them rather than expanding a WP.
 
 ## Done
 

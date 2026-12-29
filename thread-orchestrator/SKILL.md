@@ -60,9 +60,11 @@ You decide which model fits each role, then the owner confirms. Before dispatchi
 
 This section decides model choice for orchestrated work. Other skills and docs that name a model give a default.
 
+**Claude only for now (owner, 2026-12-29).** Every role, including those that used to default to Sol, runs on a Claude model. On 2026-12-29 the Codex account stopped accepting `gpt-6.2-sol` ("not supported when using Codex with a ChatGPT account"), T3 listed only Luna for Codex, and a Sol coordinator died mid-merge. Don't propose Codex models, round robin with Codex, or Codex fallbacks until the owner lifts this. The Codex notes below are kept as history.
+
 Each pick is one of three kinds:
 - **Claude:** name the model (Haiku, Sonnet or Opus).
-- **Codex:** name the model (Sol is the default Codex model; Terra is the fallback).
+- **Codex:** paused (see "Claude only for now"). When allowed again: Sol default, Terra fallback.
 - **Round robin:** alternate Claude and Codex in the order the owner names, one dispatch at a time (for example worker 1 Haiku, worker 2 Sol, worker 3 Haiku). For the coordinator, round robin alternates per handoff.
 
 Roles to cover, when the phase uses them:
@@ -84,13 +86,13 @@ Rules that hold whatever is confirmed:
 
 | Role | Options | Default to propose |
 |---|---|---|
-| Coordinator | Claude or Codex model, or round robin per handoff | Current Sonnet |
-| Code worker | Claude or Codex model, or round robin | Haiku 5.5 |
-| Plan review before a large phase (schema, auth, state machine) | Claude or Codex model | Current Opus |
-| Standard review (self-review and final) | Claude or Codex model, or round robin | Current Sonnet |
-| Crucial review (final review on money, auth, other people's data) | Claude or Codex model, or round robin | Current Opus |
-| Security second review | Codex or Claude model | Sol (high) |
-| Art and mockups | Codex model (image generation needs Codex) | Sol (high) |
+| Coordinator | Claude model | Current Sonnet |
+| Code worker | Claude model | Haiku 5.5 (Sonnet for briefs that can't be made precise) |
+| Plan review before a large phase (schema, auth, state machine) | Claude model | Current Opus |
+| Standard review (self-review and final) | Claude model | Current Sonnet |
+| Crucial review (final review on money, auth, other people's data) | Claude model | Current Opus |
+| Security second review | Claude model, different from the first reviewer | Sonnet (high) if the first review was Opus, else Opus |
+| Art and mockups | Claude model (HTML/CSS/SVG mockups; no image generation while Codex is paused) | Current Sonnet; Opus for a first design direction |
 | Prod bug investigation | Claude model, escalating Haiku, then Sonnet, then Opus | Haiku |
 | Docs-only PR | Any model | Haiku 5.5 |
 
@@ -102,8 +104,8 @@ Evidence for the picks, from the week of Dec 7: Sol reviews found 2.0 real bugs 
 
 Every WP is tagged **standard** or **crucial** when it is written.
 - **Crucial:** auth or client scope, schema or migrations, money (payments, payouts, paid AI calls, quotas), save/merge logic, state machines, validators and mutations, shared helpers used across features, anything touching other people's data. Review: self-review in the worker, then a final review from the coordinator, on the models the owner chose. Security-sensitive ones also get the second review.
-- **Opus first reviews only for the riskiest crucial areas (owner, 2026-12-28):** bidding and sale timing, money, auth and access scope, schema or data migrations. Other crucial diffs (state machines, validators, shared helpers) get a Sonnet or Sol review.
-- **Rechecks are cheap and capped.** A recheck after fixes reviews only the fix commits (`git diff <reviewed-sha>..HEAD`), on Sonnet or Terra, never a fresh full Opus pass. At most **2 review rounds per PR** (first review plus one recheck). If real findings remain after that, the coordinator reads the remaining diff itself and decides, or asks the owner. In the week of 21 Dec, all 40 sampled reviews ran on Opus, PRs 638 and 639 each got 6 Opus passes, and Opus found 0.067 real bugs per cost unit, against 0.19 the week before.
+- **Opus first reviews only for the riskiest crucial areas (owner, 2026-12-28):** bidding and sale timing, money, auth and access scope, schema or data migrations. Other crucial diffs (state machines, validators, shared helpers) get a Sonnet review.
+- **Rechecks are cheap and capped.** A recheck after fixes reviews only the fix commits (`git diff <reviewed-sha>..HEAD`), on Sonnet, never a fresh full Opus pass. At most **2 review rounds per PR** (first review plus one recheck). If real findings remain after that, the coordinator reads the remaining diff itself and decides, or asks the owner. In the week of 21 Dec, all 40 sampled reviews ran on Opus, PRs 638 and 639 each got 6 Opus passes, and Opus found 0.067 real bugs per cost unit, against 0.19 the week before.
 - **Standard:** everything else, for example copy, layout and styling, a single-page UI change, tests only, docs, mechanical refactors with no behaviour change, tooling. Review: Sonnet (or Sol) self-review in the worker, plus the UI review for UI; the coordinator reads the diff itself. Opus only if the owner picks it. In the week of Dec 7, about 12 small Ticket Lynx diffs still got Opus reviews.
 - Not sure? It is crucial. A standard WP whose diff turns out to touch a crucial area is re-tagged crucial before merge.
 - Why: in Dec 2026, ten Opus self-reviews on small Haiku PRs (Maconomy P1b to P2b) found almost nothing ("no defects", nits), while Opus plan and crucial-diff reviews caught real blockers.
@@ -221,7 +223,7 @@ Adopted user threads get the same brief. Say the coordinator now manages and mer
 - `queue` is delivered only after the current work finishes. Do not queue an urgent answer.
 - `auto` starts an idle thread, steers a running one.
 - Never poll with sleep. Read a thread only when it reports or looks stuck. A `failed` status with a 429 or "usage limit" means quota: wait 15 minutes (60 if it fails again), then resend the brief once; do not spawn replacements.
-- **Stuck-start watchdog.** When you dispatch a subagent, reviewer or worker, note the time. If it is still `starting` 10 minutes later (`startedAt` is null), `task_cancel` it and relaunch it once on another model (Opus 5.6 to Opus 5.5, Sonnet to Sol, and so on), with the model in the title. If the relaunch also stalls, stop and tell the owner; don't loop. In Dec 2026 two Opus reviews sat in `starting` for over 12 hours and held PRs #639 and #644.
+- **Stuck-start watchdog.** When you dispatch a subagent, reviewer or worker, note the time. If it is still `starting` 10 minutes later (`startedAt` is null), `task_cancel` it and relaunch it once on another model (Opus 5.6 to Opus 5.5, Sonnet 5.6 to Sonnet 5.5, Haiku to Sonnet), with the model in the title. If the relaunch also stalls, stop and tell the owner; don't loop. In Dec 2026 two Opus reviews sat in `starting` for over 12 hours and held PRs #639 and #644.
 - **No silent model swaps.** If a worker's model hits its limit and you continue on another model, say so in the tracker row, rename the thread so the title matches the model that is running, and tell the user.
 
 ## Shared preview lock

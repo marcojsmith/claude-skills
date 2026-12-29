@@ -12,7 +12,11 @@ Never pick these, even if a task looks like it needs them:
 - `claude-fable-5-2` (Claude Fable 5.2)
 - `gpt-6.2-astra` (GPT-6.2 Astra)
 
-The user excluded them because they use up plan usage too fast. If a task seems to need more than Opus 5.5 or Sol, stop and ask the user. Don't escalate to the excluded models.
+The user excluded them because they use up plan usage too fast. If a task seems to need more than Opus, stop and ask the user. Don't escalate to the excluded models.
+
+## Claude only for now (owner, 2026-12-29)
+
+Route every task to a Claude model. On 2026-12-29 the Codex account stopped accepting `gpt-6.2-sol` and T3 listed only Luna. Ignore the Codex options and the plan-balancing step below until the owner lifts this. Tiers: 1 Haiku, 2 Haiku (medium), 3 Sonnet (high), then Opus (high) only if Sonnet fails twice.
 
 ## Available models
 
@@ -78,7 +82,7 @@ The result is a proposal. For orchestrated work, put it to the user for confirma
    - Compare each plan's actual share with its target share in `quota.md`.
    - Send the task to the plan with the larger gap (target minus actual). If the gap is under 5 points, send it to the plan with more headroom.
    - Tier 3 goes to whichever plan has the model it needs, and skips this rule.
-4. Review production code by tier (owner, 2026-12-28). Changes to bidding or sale timing, money, auth, or schema and data migrations get an Opus review before they merge, whichever model wrote them. Everything else gets a Sonnet (or Sol) review. The review is read-only and reports findings; the author fixes them, and one recheck of the fix commits runs on Sonnet or Terra, not Opus. At most 2 review rounds per PR (see `thread-orchestrator`, "Review tiers").
+4. Review production code by tier (owner, 2026-12-28). Changes to bidding or sale timing, money, auth, or schema and data migrations get an Opus review before they merge, whichever model wrote them. Everything else gets a Sonnet review. The review is read-only and reports findings; the author fixes them, and one recheck of the fix commits runs on Sonnet, not Opus. At most 2 review rounds per PR (see `thread-orchestrator`, "Review tiers").
 5. Escalate once. If a model fails twice (tests keep failing, or the approach is wrong), move up one tier. If that also fails, stop and report to the user.
 6. Scheduled tasks default to Sonnet for their own reviews and subagents, with Opus only under the rule above.
 

@@ -33,7 +33,7 @@ Total ~75k units, ~22k items. Opus ~29% of units. Haiku ~0 (was 55% of items).
 7. Rename on fallback: not done (03cd, 65b1).
 8. tv-verify: done. 9. Mutation 2-weekly + TL perf slot: done.
 
-## Proposed 2026-12-28 (awaiting owner approval)
+## Proposed 2026-12-28 (owner approved 12-29; applied: skills 4168ec7, schedules updated, digest scheduled; 4/9/10/12 in AgriBid worker PRs)
 1. Review tiers: Opus first review only for bidding/money/auth/migrations; rechecks and docs to Sonnet/Terra; cap 2 rounds.
 2. Handoff launch passes the model explicitly; verify the launched model.
 3. Scheduled tasks default to Sonnet; drop duplicate TL perf run.
@@ -57,3 +57,4 @@ Owner decisions: --admin merge only after green review; fix the weekly review sc
 - Owner repeating routing/merge rules across threads.
 - Coordinator doing worker work (prod checks, secrets, deps).
 - Version/changelog collisions.
+- 12-29: Codex gpt-6.2-sol unsupported on the ChatGPT account (only Luna listed); Sol coordinator b62f dead, #639/#644 moved to platform coord 3.
